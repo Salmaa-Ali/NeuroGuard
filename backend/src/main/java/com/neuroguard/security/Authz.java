@@ -83,4 +83,10 @@ public final class Authz {
     /** Scanners, accessories, QA tests and calibration sessions, write: Biomedical engineer only. */
     public static final String SCANNER_WRITE =
             "hasRole('CLINICAL_STAFF') and @access.hasAnyScope('BIOMEDICAL_ENGINEER')";
+    public static final String CDSS_RUN =
+    "hasRole('CLINICAL_STAFF') and @access.hasAnyScope('RADIOLOGIST','NEUROLOGIST')";
+
+    public static final String CDSS_READ = CDSS_RUN;
+
+    public static final String CDSS_REVIEW = CDSS_RUN;       
 }

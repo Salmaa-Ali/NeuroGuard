@@ -45,10 +45,14 @@ export const ACCESS = {
   reports: { roles: ['ADMIN'], scopes: ['RADIOLOGIST'] },
   /** Sidebar entry "Scanners & QA": biomedical engineer and admin. */
   scanners: { roles: ['ADMIN'], scopes: ['BIOMEDICAL_ENGINEER'] },
+  cdss: {
+    scopes: ['NEUROLOGIST', 'RADIOLOGIST'],
+  },
   /** Scanners & calibration, read (Authz.SCANNER_READ): admin + four clinical scopes; not billing clerk or patients. */
   scannersRead: {
     roles: ['ADMIN'],
     scopes: ['NEUROLOGIST', 'RADIOLOGIST', 'MRI_TECHNOLOGIST', 'BIOMEDICAL_ENGINEER'],
+    
   },
   /** Scanners & calibration, write (Authz.SCANNER_WRITE): biomedical engineer only. */
   scannersWrite: { scopes: ['BIOMEDICAL_ENGINEER'] },
@@ -91,4 +95,5 @@ export const AREAS: NavItem[] = [
 
 export function getAreas(user: AccessSubject | null): NavItem[] {
   return AREAS.filter((a) => isAllowed(user, a.access))
+
 }

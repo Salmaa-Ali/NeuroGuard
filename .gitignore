@@ -1,5 +1,46 @@
-.DS_Store
 
-# CMS ICD-10-CM data files (public domain, ~74k codes): download them, never commit them
+# Operating system
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Python cache
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+env/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# React / Node
+node_modules/
+dist/
+build/
+coverage/
+*.log
+
+# Java / Maven
+target/
+*.class
+
+# Dataset - do not upload
+backend/ml/data/
+
+# Training temporary outputs
+backend/ml/runs/
+backend/ml/logs/
+runs/
+logs/
+
+# CMS ICD-10-CM downloaded files
 icd10cm_order_*.txt
 icd10cm*.zip
+
+# IDE
+.idea/
+.vscode/
+*.iml
