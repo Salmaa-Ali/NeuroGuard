@@ -119,6 +119,30 @@ import {
       },
     })
   }
+
+  async function runCdssFromDicom(orderId: string): Promise<CdssResult> {
+    const response = await api.post<CdssResult>(
+      `/api/mri-orders/${encodeURIComponent(orderId)}/cdss/run-from-dicom`
+    )
+    return {
+      ...response.data,
+      reviews: response.data.reviews ?? [],
+      missingSequences: response.data.missingSequences ?? [],
+      output: response.data.output ?? {},
+    }
+  }
+
+  export function useRunCdssFromDicom(orderId: string) {
+    const queryClient = useQueryClient()
+    return useMutation({
+      mutationFn: () => runCdssFromDicom(orderId),
+      onSuccess: () => {
+        void queryClient.invalidateQueries({
+          queryKey: ['cdss-results', orderId],
+        })
+      },
+    })
+  }
   
   // =====================================================
   // CDSS-A: CLINICIAN REVIEW

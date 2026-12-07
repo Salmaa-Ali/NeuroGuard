@@ -11,3 +11,176 @@ export async function updateMriOrderStatus(id:string,status:MriOrderStatus) { re
 export function useMriOrders(patientId?:string) { return useQuery({queryKey:['mri-orders',patientId],queryFn:()=>fetchMriOrders(patientId)}) }
 export function useCreateMriOrder() { const qc=useQueryClient();return useMutation({mutationFn:createMriOrder,onSuccess:()=>void qc.invalidateQueries({queryKey:['mri-orders']})}) }
 export function useMriOrderStatus() { const qc=useQueryClient();return useMutation({mutationFn:({id,status}:{id:string;status:MriOrderStatus})=>updateMriOrderStatus(id,status),onSuccess:()=>void qc.invalidateQueries({queryKey:['mri-orders']})}) }
+
+// =====================================================
+// DICOM STUDIES, SERIES, INSTANCES & RECONCILIATION
+// =====================================================
+
+export type PatientMatchStatus = 'MATCHED' | 'MISMATCHED' | 'UNMATCHED' | 'RECONCILED'
+
+export interface DicomSeriesRecord {
+  id: string
+  studyId: string
+  seriesInstanceUid: string
+  seriesNumber: number | null
+  modality: string | null
+  seriesDescription: string | null
+  sequenceType: string
+  sliceThickness: number | null
+  repetitionTime: number | null
+  echoTime: number | null
+  magneticFieldStrength: number | null
+  rows: number | null
+  columns: number | null
+  sliceCount: number
+}
+
+export interface DicomStudyRecord {
+  id: string
+  studyInstanceUid: string
+  orderId: string | null
+  patientId: string | null
+  patientNumber: string | null
+  patientName: string | null
+  scannerId: string | null
+  scannerName: string | null
+  accessionNumber: string | null
+  dicomPatientId: string | null
+  dicomPatientName: string | null
+  studyDescription: string | null
+  studyDate: string | null
+  modality: string | null
+  institutionName: string | null
+  manufacturer: string | null
+  manufacturerModelName: string | null
+  stationName: string | null
+  deviceSerialNumber: string | null
+  patientMatchStatus: PatientMatchStatus
+  mismatchReason: string | null
+  reconciledByName: string | null
+  reconciledAt: string | null
+  reconciliationNotes: string | null
+  createdAt: string
+  series: DicomSeriesRecord[]
+}
+
+export interface DicomInstanceRecord {
+  id: string
+  seriesId: string
+  sopInstanceUid: string
+  instanceNumber: number | null
+  sliceLocation: number | null
+  imagePositionPatient: string | null
+  imageOrientationPatient: string | null
+  pixelSpacing: string | null
+  fileSizeBytes: number
+  transferSyntaxUid: string | null
+}
+
+export interface DicomUploadResponse {
+  totalFilesProcessed: number
+  importedInstances: number
+  skippedFiles: number
+  errors: string[]
+  studies: DicomStudyRecord[]
+}
+
+export interface ReconcileStudyInput {
+  orderId: string
+  notes?: string
+}
+
+export async function uploadDicomFiles(files: File[], orderId?: string): Promise<DicomUploadResponse> {
+  const formData = new FormData()
+  for (const file of files) {
+    formData.append('files', file)
+  }
+  if (orderId) {
+    formData.append('orderId', orderId)
+  }
+  const response = await api.post<DicomUploadResponse>('/api/dicom/upload', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  return response.data
+}
+
+export async function fetchDicomStudies(params?: { patientId?: string; orderId?: string }): Promise<DicomStudyRecord[]> {
+  const response = await api.get<DicomStudyRecord[]>('/api/dicom/studies', { params })
+  return response.data
+}
+
+export async function fetchDicomStudyByUid(studyUid: string): Promise<DicomStudyRecord> {
+  const response = await api.get<DicomStudyRecord>(`/api/dicom/studies/by-uid/${encodeURIComponent(studyUid)}`)
+  return response.data
+}
+
+export async function fetchSeriesInstances(seriesId: string): Promise<DicomInstanceRecord[]> {
+  const response = await api.get<DicomInstanceRecord[]>(`/api/dicom/series/${encodeURIComponent(seriesId)}/instances`)
+  return response.data
+}
+
+export async function fetchReconciliationQueue(): Promise<DicomStudyRecord[]> {
+  const response = await api.get<DicomStudyRecord[]>('/api/dicom/reconciliation')
+  return response.data
+}
+
+export async function reconcileDicomStudy(studyId: string, input: ReconcileStudyInput): Promise<DicomStudyRecord> {
+  const response = await api.post<DicomStudyRecord>(`/api/dicom/studies/${encodeURIComponent(studyId)}/reconcile`, input)
+  return response.data
+}
+
+export function useDicomStudies(params?: { patientId?: string; orderId?: string }, enabled = true) {
+  return useQuery({
+    queryKey: ['dicom-studies', params?.patientId ?? null, params?.orderId ?? null],
+    queryFn: () => fetchDicomStudies(params),
+    enabled,
+  })
+}
+
+export function useDicomStudyByUid(studyUid: string) {
+  return useQuery({
+    queryKey: ['dicom-study-uid', studyUid],
+    queryFn: () => fetchDicomStudyByUid(studyUid),
+    enabled: Boolean(studyUid),
+  })
+}
+
+export function useSeriesInstances(seriesId: string) {
+  return useQuery({
+    queryKey: ['dicom-instances', seriesId],
+    queryFn: () => fetchSeriesInstances(seriesId),
+    enabled: Boolean(seriesId),
+  })
+}
+
+export function useReconciliationQueue() {
+  return useQuery({
+    queryKey: ['dicom-reconciliation'],
+    queryFn: fetchReconciliationQueue,
+  })
+}
+
+export function useUploadDicom() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ files, orderId }: { files: File[]; orderId?: string }) => uploadDicomFiles(files, orderId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['dicom-studies'] })
+      void qc.invalidateQueries({ queryKey: ['dicom-reconciliation'] })
+      void qc.invalidateQueries({ queryKey: ['mri-orders'] })
+    },
+  })
+}
+
+export function useReconcileDicomStudy() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ studyId, input }: { studyId: string; input: ReconcileStudyInput }) =>
+      reconcileDicomStudy(studyId, input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['dicom-studies'] })
+      void qc.invalidateQueries({ queryKey: ['dicom-reconciliation'] })
+      void qc.invalidateQueries({ queryKey: ['mri-orders'] })
+    },
+  })
+}

@@ -3,7 +3,12 @@ package com.neuroguard.cdss.service;
 import com.neuroguard.cdss.dto.*;
 import com.neuroguard.cdss.entity.*;
 import com.neuroguard.cdss.repository.*;
+import com.neuroguard.imaging.entity.DicomSeries;
+import com.neuroguard.imaging.entity.DicomStudy;
 import com.neuroguard.imaging.entity.MriOrder;
+import com.neuroguard.imaging.entity.PatientMatchStatus;
+import com.neuroguard.imaging.repository.DicomSeriesRepository;
+import com.neuroguard.imaging.repository.DicomStudyRepository;
 import com.neuroguard.imaging.repository.MriOrderRepository;
 import com.neuroguard.security.CurrentUser;
 import com.neuroguard.staff.repository.StaffRepository;
@@ -20,14 +25,42 @@ import java.util.stream.Collectors;
 public class MriProtocolService {
     private static final String RULE_VERSION = "MRI_PROTOCOL_RULES_V1";
     private final MriOrderRepository orders;
+    private final DicomStudyRepository dicomStudies;
+    private final DicomSeriesRepository dicomSeries;
     private final CdssResultRepository results;
     private final CdssReviewRepository reviews;
     private final StaffRepository staff;
     private final AuditService audit;
 
-    public MriProtocolService(MriOrderRepository orders, CdssResultRepository results,
+    public MriProtocolService(MriOrderRepository orders, DicomStudyRepository dicomStudies,
+        DicomSeriesRepository dicomSeries, CdssResultRepository results,
         CdssReviewRepository reviews, StaffRepository staff, AuditService audit) {
-        this.orders=orders; this.results=results; this.reviews=reviews; this.staff=staff; this.audit=audit;
+        this.orders=orders; this.dicomStudies=dicomStudies; this.dicomSeries=dicomSeries;
+        this.results=results; this.reviews=reviews; this.staff=staff; this.audit=audit;
+    }
+
+    @Transactional
+    public CdssResultResponse runFromDicom(UUID orderId) {
+        List<DicomStudy> verified = dicomStudies.findByOrderIdAndPatientMatchStatusInOrderByCreatedAtDesc(
+                orderId, List.of(PatientMatchStatus.MATCHED, PatientMatchStatus.RECONCILED));
+        if (verified.isEmpty()) {
+            throw new ConflictException("No verified DICOM study is linked to this MRI order yet.");
+        }
+        DicomStudy study = verified.get(0);
+        List<DicomSeries> seriesList = dicomSeries.findByStudyIdOrderBySeriesNumberAscCreatedAtAsc(study.getId());
+        if (seriesList.isEmpty()) {
+            throw new ConflictException("No DICOM series found in the linked study.");
+        }
+        List<String> detectedSequences = seriesList.stream()
+                .map(s -> (s.getSequenceType() != null && !"OTHER".equalsIgnoreCase(s.getSequenceType()))
+                        ? s.getSequenceType()
+                        : (s.getSeriesDescription() != null && !s.getSeriesDescription().isBlank()
+                                ? s.getSeriesDescription()
+                                : "OTHER"))
+                .distinct()
+                .toList();
+        String primarySeriesUid = seriesList.get(0).getSeriesInstanceUid();
+        return run(orderId, new RunProtocolRequest(primarySeriesUid, detectedSequences));
     }
 
     @Transactional

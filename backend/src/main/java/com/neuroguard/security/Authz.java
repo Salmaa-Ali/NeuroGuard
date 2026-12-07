@@ -88,5 +88,15 @@ public final class Authz {
 
     public static final String CDSS_READ = CDSS_RUN;
 
-    public static final String CDSS_REVIEW = CDSS_RUN;       
+    public static final String CDSS_REVIEW = CDSS_RUN;
+
+    /** DICOM upload & reconciliation: MRI technologist or Radiologist. */
+    public static final String DICOM_UPLOAD =
+            "hasRole('CLINICAL_STAFF') and @access.hasAnyScope('MRI_TECHNOLOGIST','RADIOLOGIST')";
+
+    public static final String DICOM_RECONCILE = DICOM_UPLOAD;
+
+    /** DICOM studies/series/instances read: Radiologist, Neurologist, MRI tech, or Patient (own verified studies). */
+    public static final String DICOM_READ =
+            "(hasRole('CLINICAL_STAFF') and @access.hasAnyScope('RADIOLOGIST','NEUROLOGIST','MRI_TECHNOLOGIST')) or hasRole('PATIENT')";
 }

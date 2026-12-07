@@ -17,10 +17,12 @@ import { toApiError } from '@/api/errors'
 import {
   useCdssResults,
   useRunCdss,
+  useRunCdssFromDicom,
   useReviewCdss,
   type CdssResult,
   type ClinicianDecision,
 } from './api'
+import { useDicomStudies } from '../imaging/api'
 
 // =====================================================
 // CLINICIAN REVIEW
@@ -275,6 +277,18 @@ export function CdssPage() {
 
   const results = useCdssResults(orderId)
   const run = useRunCdss(orderId)
+  const runFromDicom = useRunCdssFromDicom(orderId)
+  const dicomStudies = useDicomStudies({ orderId }, Boolean(orderId))
+  const linkedStudy = dicomStudies.data?.[0]
+
+  async function handleRunFromDicom() {
+    setFormError('')
+    try {
+      await runFromDicom.mutateAsync()
+    } catch (error) {
+      setFormError(toApiError(error).message)
+    }
+  }
 
   async function handleRun(e: React.FormEvent) {
     e.preventDefault()
@@ -334,6 +348,36 @@ export function CdssPage() {
       </div>
 
       {/* CDSS-A PROTOCOL VERIFICATION */}
+
+      {linkedStudy && (
+        <DataCard title="Linked DICOM study (auto-detected sequences)">
+          <div className="space-y-3 p-5 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="font-semibold">
+                  {linkedStudy.studyDescription || 'MRI Study'} ({linkedStudy.accessionNumber || '—'})
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {linkedStudy.series.length} series detected:{' '}
+                  {linkedStudy.series.map(s => s.sequenceType).join(', ')}
+                </p>
+              </div>
+              <Button
+                type="button"
+                onClick={() => void handleRunFromDicom()}
+                disabled={runFromDicom.isPending}
+              >
+                {runFromDicom.isPending ? 'Checking protocol...' : 'Run CDSS-A on DICOM study'}
+              </Button>
+            </div>
+            {runFromDicom.isError && (
+              <p role="alert" className="text-sm text-destructive">
+                {toApiError(runFromDicom.error).message}
+              </p>
+            )}
+          </div>
+        </DataCard>
+      )}
 
       <DataCard title="Run MRI protocol verification">
 

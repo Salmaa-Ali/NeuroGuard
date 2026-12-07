@@ -1,11 +1,177 @@
-import { PlaceholderPage } from '@/components/app/PlaceholderPage'
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+
+import { toApiError } from '@/api/errors'
+import { DataCard, EmptyState } from '@/components/app/DataTable'
+import { PageHeader } from '@/components/app/PageHeader'
+import { Input } from '@/components/ui/input'
+
+import { useDicomStudies, type DicomSeriesRecord, type DicomStudyRecord } from './api'
+
+function sequenceBadgeClass(seq: string) {
+  switch (seq) {
+    case 'T1':
+    case 'T1(3D)':
+      return 'bg-blue-100 text-blue-800'
+    case 'T1+C':
+      return 'bg-purple-100 text-purple-800'
+    case 'T2':
+      return 'bg-emerald-100 text-emerald-800'
+    case 'FLAIR':
+      return 'bg-amber-100 text-amber-800'
+    case 'DWI':
+      return 'bg-rose-100 text-rose-800'
+    default:
+      return 'bg-slate-100 text-slate-800'
+  }
+}
+
+function SeriesTable({
+  study,
+  series,
+}: {
+  study: DicomStudyRecord
+  series: DicomSeriesRecord[]
+}) {
+  if (series.length === 0) {
+    return <p className="text-sm text-muted-foreground">No series found in this study.</p>
+  }
+
+  return (
+    <div className="overflow-x-auto rounded-lg border">
+      <table className="w-full text-left text-sm">
+        <thead className="border-b bg-muted/50 text-xs uppercase text-muted-foreground">
+          <tr>
+            <th className="px-3 py-2">#</th>
+            <th className="px-3 py-2">Sequence</th>
+            <th className="px-3 py-2">Series description</th>
+            <th className="px-3 py-2">Slices</th>
+            <th className="px-3 py-2">Thickness</th>
+            <th className="px-3 py-2">TR / TE (ms)</th>
+            <th className="px-3 py-2 text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {series.map((s) => (
+            <tr key={s.id} className="hover:bg-muted/30">
+              <td className="px-3 py-2 font-mono text-xs">{s.seriesNumber ?? '—'}</td>
+              <td className="px-3 py-2">
+                <span
+                  className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${sequenceBadgeClass(s.sequenceType)}`}
+                >
+                  {s.sequenceType}
+                </span>
+              </td>
+              <td className="px-3 py-2 font-medium">{s.seriesDescription || 'Untitled series'}</td>
+              <td className="px-3 py-2">{s.sliceCount}</td>
+              <td className="px-3 py-2">
+                {s.sliceThickness != null ? `${s.sliceThickness} mm` : '—'}
+              </td>
+              <td className="px-3 py-2">
+                {s.repetitionTime != null || s.echoTime != null
+                  ? `${s.repetitionTime ?? '—'} / ${s.echoTime ?? '—'}`
+                  : '—'}
+              </td>
+              <td className="px-3 py-2 text-right">
+                <Link
+                  to={`/studies/${encodeURIComponent(study.studyInstanceUid)}/viewer?seriesId=${encodeURIComponent(s.id)}`}
+                  className="inline-flex items-center justify-center rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90"
+                >
+                  Open in viewer
+                </Link>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
 
 export function StudiesPage() {
+  const [search, setSearch] = useState('')
+  const studiesQuery = useDicomStudies()
+
+  const filteredStudies = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    const list = studiesQuery.data ?? []
+    if (!q) return list
+    return list.filter(
+      (st) =>
+        (st.patientName ?? '').toLowerCase().includes(q) ||
+        (st.patientNumber ?? '').toLowerCase().includes(q) ||
+        (st.accessionNumber ?? '').toLowerCase().includes(q) ||
+        (st.studyDescription ?? '').toLowerCase().includes(q) ||
+        st.series.some((s) => s.sequenceType.toLowerCase().includes(q))
+    )
+  }, [studiesQuery.data, search])
+
   return (
-    <PlaceholderPage
-      title="MRI studies / Viewer"
-      description="Browse DICOM studies and open them in the image viewer."
-      phase={3}
-    />
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Imaging"
+        title="DICOM series browser"
+        description="Browse verified MRI studies, inspect detected sequences (T1, T2, FLAIR, T1+C) and acquisition parameters, and open series in the viewer."
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Filter by patient name, patient #, accession #, or sequence..."
+          className="max-w-md"
+        />
+      </div>
+
+      <DataCard title="Available MRI studies">
+        {studiesQuery.isPending ? (
+          <p className="p-5 text-sm">Loading MRI studies...</p>
+        ) : studiesQuery.isError ? (
+          <EmptyState text={toApiError(studiesQuery.error).message} />
+        ) : filteredStudies.length === 0 ? (
+          <EmptyState text="No verified MRI studies match your filter." />
+        ) : (
+          <div className="space-y-5 p-5">
+            {filteredStudies.map((study) => (
+              <div key={study.id} className="space-y-4 rounded-xl border p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-semibold">
+                      {study.patientName || 'Unknown patient'}{' '}
+                      {study.patientNumber ? (
+                        <span className="text-sm font-normal text-muted-foreground">
+                          ({study.patientNumber})
+                        </span>
+                      ) : null}
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Accession: {study.accessionNumber || '—'} · Study:{' '}
+                      {study.studyDescription || 'Brain MRI'} · Date: {study.studyDate || '—'} ·{' '}
+                      Scanner: {study.scannerName || 'Scanner unverified'}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                      {study.patientMatchStatus}
+                    </span>
+                    {study.orderId && (
+                      <Link
+                        to={`/mri-orders/${encodeURIComponent(study.orderId)}/cdss`}
+                        className="inline-flex items-center justify-center rounded-md border border-input bg-background px-3 py-1.5 text-xs font-medium hover:bg-accent"
+                      >
+                        Run CDSS-A
+                      </Link>
+                    )}
+                  </div>
+                </div>
+
+                <SeriesTable study={study} series={study.series} />
+              </div>
+            ))}
+          </div>
+        )}
+      </DataCard>
+    </div>
   )
 }

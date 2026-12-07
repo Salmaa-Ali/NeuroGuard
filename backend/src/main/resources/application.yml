@@ -23,8 +23,8 @@ spring:
     locations: classpath:db/migration
   servlet:
     multipart:
-      max-file-size: 10MB
-      max-request-size: 10MB
+      max-file-size: 250MB
+      max-request-size: 250MB
   jackson:
     serialization:
       write-dates-as-timestamps: false
@@ -64,3 +64,5 @@ management:
 neuroguard:
   ml:
     base-url: ${ML_BASE_URL:http://127.0.0.1:8001}
+  dicom:
+    storage-dir: ${DICOM_STORAGE_DIR:./data/dicom}

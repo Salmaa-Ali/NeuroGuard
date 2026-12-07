@@ -28,4 +28,6 @@ public final class AuditAction {
     public static final String MRI_ORDER_STATUS_CHANGED = "MRI_ORDER_STATUS_CHANGED";
     public static final String CDSS_EXECUTED = "CDSS_EXECUTED";
     public static final String CDSS_REVIEWED = "CDSS_REVIEWED";
+    public static final String DICOM_UPLOADED = "DICOM_UPLOADED";
+    public static final String DICOM_STUDY_RECONCILED = "DICOM_STUDY_RECONCILED";
 }

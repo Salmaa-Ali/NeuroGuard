@@ -21,6 +21,12 @@ public class CdssController {
         return service.run(orderId, request);
     }
 
+    @PostMapping("/mri-orders/{orderId}/cdss/run-from-dicom")
+    @PreAuthorize(Authz.CDSS_RUN)
+    public CdssResultResponse runFromDicom(@PathVariable UUID orderId) {
+        return service.runFromDicom(orderId);
+    }
+
     @GetMapping("/mri-orders/{orderId}/cdss")
     @PreAuthorize(Authz.CDSS_READ)
     public List<CdssResultResponse> list(@PathVariable UUID orderId) { return service.list(orderId); }

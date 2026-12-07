@@ -72,6 +72,11 @@
             <artifactId>lombok</artifactId>
             <optional>true</optional>
         </dependency>
+        <dependency>
+            <groupId>org.dcm4che</groupId>
+            <artifactId>dcm4che-core</artifactId>
+            <version>5.33.0</version>
+        </dependency>
 
         <!-- test -->
         <dependency>
@@ -100,6 +105,13 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+
+    <repositories>
+        <repository>
+            <id>dcm4che</id>
+            <url>https://www.dcm4che.org/maven2/</url>
+        </repository>
+    </repositories>
 
     <build>
         <plugins>
