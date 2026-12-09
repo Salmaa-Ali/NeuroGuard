@@ -12,7 +12,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 @Component
 @RequiredArgsConstructor
-@ConditionalOnProperty(name = "hl7.events.enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(name = "neuroguard.hl7.enabled", havingValue = "true", matchIfMissing = true)
 public class Hl7EventListener {
 
     private final Hl7DispatchService dispatchService;
