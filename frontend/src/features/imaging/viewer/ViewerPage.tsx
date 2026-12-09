@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Enums, RenderingEngine, type StackViewport } from '@cornerstonejs/core'
 import {
@@ -25,6 +25,7 @@ import {
 } from './windowLevel'
 
 type ActiveToolName = 'WindowLevel' | 'Pan' | 'Zoom' | 'StackScroll' | 'PlanarRotate'
+type ViewerAnnotation = { id: string; kind: 'point' | 'measurement' | 'roi' | 'arrow' | 'note'; x: number; y: number; x2?: number; y2?: number; text?: string }
 
 const TOOL_MAP: Record<ActiveToolName, string> = {
   WindowLevel: WindowLevelTool.toolName,
@@ -55,9 +56,13 @@ export function ViewerPage() {
   const selectedSeries = studyQuery.data?.series.find((s) => s.id === selectedSeriesId)
 
   const viewportRef = useRef<HTMLDivElement | null>(null)
+  const compareViewportRef = useRef<HTMLDivElement | null>(null)
   const renderingEngineRef = useRef<RenderingEngine | null>(null)
+  const compareEngineRef = useRef<RenderingEngine | null>(null)
   const viewportIdRef = useRef(`ng-viewport-${Math.random().toString(36).slice(2)}`)
   const renderingEngineIdRef = useRef(`ng-engine-${Math.random().toString(36).slice(2)}`)
+  const compareViewportIdRef = useRef(`ng-compare-viewport-${Math.random().toString(36).slice(2)}`)
+  const compareEngineIdRef = useRef(`ng-compare-engine-${Math.random().toString(36).slice(2)}`)
   const toolGroupIdRef = useRef(`ng-tools-${Math.random().toString(36).slice(2)}`)
 
   const [activeTool, setActiveTool] = useState<ActiveToolName>('WindowLevel')
@@ -82,6 +87,44 @@ export function ViewerPage() {
   const [triageBusy, setTriageBusy] = useState(false)
   const [triageError, setTriageError] = useState<string | null>(null)
   const [triageResult, setTriageResult] = useState<TumourDemoResult | null>(null)
+  const [annotationMode, setAnnotationMode] = useState<'off' | 'length' | 'roi' | 'arrow' | 'note'>('off')
+  const [annotations, setAnnotations] = useState<ViewerAnnotation[]>([])
+  const [annotationStart, setAnnotationStart] = useState<{x:number;y:number}|null>(null)
+  const [compareEnabled, setCompareEnabled] = useState(false)
+  const [compareSeriesId, setCompareSeriesId] = useState('')
+  const sliceIndexRef = useRef(sliceIndex)
+  sliceIndexRef.current = sliceIndex
+
+  const annotationKey = `neuroguard:dicom-annotations:${studyQuery.data?.patientId ?? studyUid}:${selectedSeriesId}`
+  useEffect(() => {
+    try { setAnnotations(JSON.parse(localStorage.getItem(annotationKey) ?? '[]') as ViewerAnnotation[]) }
+    catch { setAnnotations([]) }
+  }, [annotationKey])
+  useEffect(() => {
+    localStorage.setItem(annotationKey, JSON.stringify(annotations))
+  }, [annotationKey, annotations])
+  const compareSeries = studyQuery.data?.series.find((series) => series.id === compareSeriesId)
+  const compareInstancesQuery = useSeriesInstances(compareEnabled ? compareSeriesId : '')
+  const compareImageIds = useMemo(() => (compareInstancesQuery.data ?? []).map((instance) => `wadouri:${API_BASE_URL}/api/dicom/instances/${instance.id}/file`), [compareInstancesQuery.data])
+  const mainSliceCount = instancesQuery.data?.length ?? 0
+  const comparisonSliceIndex = Math.round((sliceIndex / Math.max(1, mainSliceCount - 1)) * Math.max(0, compareImageIds.length - 1))
+
+  function placeAnnotation(event: MouseEvent<HTMLDivElement>) {
+    if (annotationMode === 'off' || viewerMode !== 'stack' || enhancedImageUrl) return
+    const rect = event.currentTarget.getBoundingClientRect()
+    const point = { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height }
+    if (annotationMode === 'length' || annotationMode === 'arrow' || annotationMode === 'roi') {
+      if (!annotationStart) { setAnnotationStart(point); return }
+      const id = crypto.randomUUID()
+      setAnnotations((items) => [...items, { id, kind: annotationMode === 'length' ? 'measurement' : annotationMode, ...annotationStart, x2: point.x, y2: point.y }])
+      setAnnotationStart(null)
+      return
+    }
+    const text = annotationMode === 'note' ? window.prompt('Annotation note') : undefined
+    if (annotationMode !== 'note' || text?.trim()) {
+    setAnnotations((items) => [...items, { id: crypto.randomUUID(), kind: 'note', ...point, text: text?.trim() }])
+    }
+  }
 
   const imageIds = useMemo(() => {
     const list = instancesQuery.data ?? []
@@ -93,6 +136,45 @@ export function ViewerPage() {
     if (!engine) return null
     return (engine.getViewport(viewportIdRef.current) as StackViewport | undefined) ?? null
   }, [])
+
+  // Render the comparison series as DICOM in its own Cornerstone viewport. Browsers
+  // cannot display the raw DICOM response in an <img> element.
+  useEffect(() => {
+    const element = compareViewportRef.current
+    if (!compareEnabled || viewerMode !== 'stack' || !element || compareImageIds.length === 0) return
+    let cancelled = false
+    const engineId = compareEngineIdRef.current
+    const viewportId = compareViewportIdRef.current
+    void (async () => {
+      try {
+        await ensureCornerstoneInitialized()
+        if (cancelled || !compareViewportRef.current) return
+        const engine = new RenderingEngine(engineId)
+        compareEngineRef.current = engine
+        engine.enableElement({ viewportId, type: Enums.ViewportType.STACK, element: compareViewportRef.current, defaultOptions: { background: [0, 0, 0] } })
+        const viewport = engine.getViewport(viewportId) as StackViewport
+        await viewport.setStack(compareImageIds, 0)
+        const mappedIndex = Math.round((sliceIndexRef.current / Math.max(1, imageIds.length - 1)) * Math.max(0, compareImageIds.length - 1))
+        await viewport.setImageIdIndex(mappedIndex)
+        if (cancelled) return
+        viewport.resetCamera()
+        viewport.render()
+      } catch (error) {
+        if (!cancelled) setViewerError(error instanceof Error ? `Comparison viewer: ${error.message}` : 'Failed to load comparison series')
+      }
+    })()
+    return () => {
+      cancelled = true
+      compareEngineRef.current?.destroy()
+      compareEngineRef.current = null
+    }
+  }, [compareEnabled, viewerMode, compareImageIds, imageIds.length])
+
+  useEffect(() => {
+    const viewport = compareEngineRef.current?.getViewport(compareViewportIdRef.current) as StackViewport | undefined
+    if (!viewport || compareImageIds.length === 0 || imageIds.length === 0) return
+    void viewport.setImageIdIndex(comparisonSliceIndex).then(() => viewport.render())
+  }, [comparisonSliceIndex, imageIds.length, compareImageIds.length])
 
   // Initialize Cornerstone3D RenderingEngine & ToolGroup when instances are available
   useEffect(() => {
@@ -592,6 +674,19 @@ export function ViewerPage() {
         </div>
 
         {viewerMode === 'stack' && (<>
+        <button type="button" onClick={() => setCompareEnabled((value) => !value)} className={`rounded border px-2.5 py-1.5 font-medium ${compareEnabled ? 'bg-primary text-primary-foreground' : ''}`}>Compare study</button>
+        {compareEnabled && studyQuery.data && <>
+          <select aria-label="Comparison series" value={compareSeriesId} onChange={(event) => setCompareSeriesId(event.target.value)} className="h-8 rounded border bg-background px-2">
+            <option value="">Choose comparison series</option>
+            {studyQuery.data.series.filter((series) => series.id !== selectedSeriesId).map((series) => <option key={series.id} value={series.id}>{series.sequenceType} · {series.seriesDescription || 'Series'}</option>)}
+          </select>
+          <span className="text-muted-foreground">Slices follow the main viewer.</span>
+        </>}
+        <span className="mx-1 h-5 border-l" />
+        <select aria-label="Annotation tool" value={annotationMode} onChange={(event) => { setAnnotationMode(event.target.value as typeof annotationMode); setAnnotationStart(null) }} className="h-8 rounded border bg-background px-2">
+          <option value="off">Annotations off</option><option value="length">Length (2 clicks)</option><option value="roi">ROI point</option><option value="arrow">Arrow (2 clicks)</option><option value="note">Text note</option>
+        </select>
+        {annotations.length > 0 && <><span className="text-muted-foreground">{annotations.length} saved for this patient</span><button type="button" onClick={() => setAnnotations([])} className="rounded border px-2 py-1">Clear annotations</button></>}
         <select aria-label="Enhancement filter" value={enhancementFilter} onChange={(event) => setEnhancementFilter(event.target.value as 'gaussian' | 'median' | 'unsharp')} className="h-8 rounded border bg-background px-2">
           <option value="gaussian">Gaussian smoothing</option>
           <option value="median">Median filtering</option>
@@ -601,6 +696,9 @@ export function ViewerPage() {
           <input aria-label="Enhancement strength" type="range" min={0} max={1} step={0.05} value={enhancementStrength} onChange={(event) => setEnhancementStrength(Number(event.target.value))} />
           <span className="w-8 font-mono">{enhancementStrength.toFixed(2)}</span>
         </label>
+        <span className="max-w-64 text-muted-foreground" title="Creates a temporary preview of the current slice. Stored DICOM pixels are unchanged.">
+          {enhancementFilter === 'gaussian' ? 'Smooths fine noise; higher strength blurs more.' : enhancementFilter === 'median' ? 'Reduces isolated noise while preserving edges.' : 'Sharpens edges by adding image detail.'} Preview only; original file stays unchanged.
+        </span>
         <button type="button" onClick={handleEnhance} disabled={enhancementBusy || !instancesQuery.data?.[sliceIndex]} className="rounded bg-muted px-2.5 py-1.5 font-medium disabled:opacity-40">
           {enhancementBusy ? 'Processing...' : 'Apply processed view'}
         </button>
@@ -666,7 +764,7 @@ export function ViewerPage() {
           id="viewer-root"
           data-testid="viewer-container"
           ref={viewportRef}
-          className="h-full w-full"
+          className={`h-full ${compareEnabled && viewerMode === 'stack' ? 'absolute inset-y-0 left-0 w-1/2 border-r border-slate-600' : 'w-full'}`}
           onContextMenu={(event) => event.preventDefault()}
         />
 
@@ -676,6 +774,22 @@ export function ViewerPage() {
             <span className="absolute left-3 top-3 rounded bg-amber-500 px-2 py-1 text-xs font-semibold text-black">PROCESSED IMAGE</span>
           </div>
         )}
+
+        {viewerMode === 'stack' && annotationMode !== 'off' && !enhancedImageUrl && <div className="absolute inset-0" onClick={placeAnnotation} style={{ cursor: 'crosshair' }} />}
+        {viewerMode === 'stack' && annotations.length > 0 && <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="Saved annotations">
+          {annotations.map((item) => {
+            const x = item.x * 1000, y = item.y * 1000, x2 = (item.x2 ?? item.x) * 1000, y2 = (item.y2 ?? item.y) * 1000
+            const spacing = instancesQuery.data?.[sliceIndex]?.pixelSpacing?.split('\\').map(Number)
+            const mm = spacing?.length === 2 && spacing.every(Number.isFinite) ? Math.hypot((x2-x)*spacing[1]!/1000*(viewportRef.current?.clientWidth ?? 0), (y2-y)*spacing[0]!/1000*(viewportRef.current?.clientHeight ?? 0)) : null
+            return <g key={item.id} stroke="#38bdf8" fill="#38bdf8" strokeWidth="3">{item.kind === 'roi' ? <rect x={Math.min(x,x2)} y={Math.min(y,y2)} width={Math.abs(x2-x)} height={Math.abs(y2-y)} fill="rgba(56,189,248,.12)" /> : <line x1={x} y1={y} x2={x2} y2={y2} />}{(item.kind === 'point' || item.kind === 'measurement' || item.kind === 'arrow') && <circle cx={x} cy={y} r="7" />}{item.kind !== 'point' && item.kind !== 'note' && <text x={x2+8} y={y2-8} stroke="none" fontSize="24" fill="white">{item.kind === 'measurement' ? `${mm === null ? 'scale unavailable' : `${mm.toFixed(1)} mm`}` : item.kind === 'arrow' ? '→' : 'ROI'}</text>}{item.text && <text x={x+10} y={y-10} stroke="none" fontSize="24" fill="white">{item.text}</text>}</g>
+          })}
+        </svg>}
+
+        {compareEnabled && viewerMode === 'stack' && <div className="absolute inset-y-0 right-0 w-1/2 border-l border-slate-600 bg-black" aria-label="Comparison image pane">
+          <div ref={compareViewportRef} className="h-full w-full" onContextMenu={(event) => event.preventDefault()} />
+          {compareImageIds.length === 0 && <div className="absolute inset-0 flex items-center justify-center text-xs text-slate-300">{compareInstancesQuery.isLoading ? 'Loading comparison…' : compareSeriesId ? 'No images found in this series' : 'Choose another series to compare'}</div>}
+          <span className="pointer-events-none absolute left-3 top-3 rounded bg-slate-800/90 px-2 py-1 text-xs text-white">{compareSeries?.sequenceType ?? 'Comparison'} · slice {compareImageIds.length ? comparisonSliceIndex + 1 : 0}/{compareImageIds.length}</span>
+        </div>}
 
         {viewerMode === 'advanced' && (
           <div className="absolute inset-0 overflow-auto bg-black p-2">

@@ -113,10 +113,41 @@ def enhance_dicom_bytes(dicom_bytes: bytes, filter_name: str, strength: float) -
         png_path = Path(temp_dir) / "enhanced.png"
         dicom_path.write_bytes(dicom_bytes)
 
+        # Read pixels with pydicom first. SimpleITK's DICOM reader can reject valid
+        # single-instance files (notably compressed transfer syntaxes) even when
+        # pydicom's configured pixel decoder can decode them.
         try:
-            image = sitk.ReadImage(str(dicom_path))
+            dataset = pydicom.dcmread(io.BytesIO(dicom_bytes), force=True)
+            if not hasattr(dataset, "PixelData"):
+                raise ValueError("DICOM file does not contain pixel data.")
+            pixels = dataset.pixel_array.astype(np.float32)
+            if pixels.ndim == 3 and pixels.shape[-1] not in (3, 4):
+                pixels = pixels[pixels.shape[0] // 2]
+            if pixels.ndim == 3 and pixels.shape[-1] in (3, 4):
+                rgb = pixels[..., :3]
+                # Filter RGB channels independently while retaining the source range.
+                rgb_image = sitk.GetImageFromArray(rgb, isVector=True)
+                if filter_name == "gaussian":
+                    filtered = sitk.SmoothingRecursiveGaussian(rgb_image, 0.3 + normalized_strength * 2.2)
+                elif filter_name == "median":
+                    filtered = sitk.Median(rgb_image, [max(1, round(1 + normalized_strength * 2))] * 2)
+                elif filter_name == "unsharp":
+                    blur = sitk.SmoothingRecursiveGaussian(rgb_image, 0.4 + normalized_strength * 1.6)
+                    filtered = sitk.Add(rgb_image, sitk.Cast(sitk.Multiply(sitk.Subtract(rgb_image, blur), 0.4 + normalized_strength * 1.6), rgb_image.GetPixelID()))
+                else:
+                    raise ValueError("Unsupported enhancement filter.")
+                result = sitk.GetArrayFromImage(filtered)
+                result = np.clip(result, 0, 255).astype(np.uint8) if result.max() <= 255 else _scale_enhanced(result, rgb)
+                Image.fromarray(result, mode="RGB").save(png_path, format="PNG")
+                return png_path.read_bytes()
+            if pixels.ndim != 2:
+                raise ValueError("Only 2D DICOM instances can be enhanced.")
+            pixels = pixels * float(getattr(dataset, "RescaleSlope", 1) or 1) + float(getattr(dataset, "RescaleIntercept", 0) or 0)
+            image = sitk.GetImageFromArray(pixels)
+        except ValueError:
+            raise
         except Exception as error:
-            raise ValueError("Unreadable DICOM file") from error
+            raise ValueError("Unreadable DICOM pixel data. Check that the transfer-syntax decoder is installed.") from error
 
         if filter_name == "gaussian":
             sigma = 0.25 + normalized_strength * 2.75
@@ -133,10 +164,19 @@ def enhance_dicom_bytes(dicom_bytes: bytes, filter_name: str, strength: float) -
         else:
             raise ValueError("Unsupported enhancement filter.")
 
-        enhanced = sitk.RescaleIntensity(enhanced, 0, 255)
-        enhanced = sitk.Cast(enhanced, sitk.sitkUInt8)
-        sitk.WriteImage(enhanced, str(png_path))
+        enhanced_array = sitk.GetArrayFromImage(enhanced)
+        source_array = sitk.GetArrayFromImage(image)
+        output = _scale_enhanced(enhanced_array, source_array)
+        Image.fromarray(output, mode="L").save(png_path, format="PNG")
         return png_path.read_bytes()
+
+
+def _scale_enhanced(enhanced: np.ndarray, source: np.ndarray) -> np.ndarray:
+    """Use a shared source intensity window so filter changes remain visible."""
+    low, high = np.percentile(source, [1, 99])
+    if high <= low:
+        high = low + 1
+    return np.clip((enhanced - low) * (255.0 / (high - low)), 0, 255).astype(np.uint8)
 
 
 def _first_number(value):

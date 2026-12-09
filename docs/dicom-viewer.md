@@ -23,7 +23,7 @@ This document summarizes what has been implemented in the NeuroGuard DICOM modul
 
 ### Task 3 — DICOM Storage & Database Management
 - **Database:** Flyway migration `V10__dicom_studies.sql` (`dicom_study`, `dicom_series`, `dicom_instance`).
-- **Disk Storage:** `DicomStorageService` stores original `.dcm` files on disk under `${neuroguard.dicom.storage-dir}` (`./data/dicom/{studyUid}/{seriesUid}/{sopUid}.dcm`).
+- **Disk Storage:** `DicomStorageService` stores original `.dcm` files on disk under `${neuroguard.dicom.storage-dir}` (`./data/dicom/{studyUid}/{seriesUid}/{sopUid}.dcm`). This file storage is local to each backend machine; sharing the database does not share DICOM bytes, so upload the study on every machine that needs to view it.
 - **Retrieval APIs:**
   - `GET /api/dicom/studies` (verified studies only; filterable by `patientId`, `orderId`)
   - `GET /api/dicom/studies/{studyId}` and `GET /api/dicom/studies/by-uid/{studyUid}`

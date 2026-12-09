@@ -1,5 +1,6 @@
 package com.neuroguard.imaging.service;
 
+import com.neuroguard.common.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -41,6 +42,10 @@ public class DicomStorageService {
         Path resolved = rootDir.resolve(relativePath).normalize();
         if (!resolved.startsWith(rootDir)) {
             throw new SecurityException("Invalid DICOM file path");
+        }
+        if (!Files.isRegularFile(resolved)) {
+            throw new ResourceNotFoundException(
+                    "DICOM file is not available in this backend's local storage. Re-upload the study on this machine.");
         }
         return new FileSystemResource(resolved);
     }

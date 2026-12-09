@@ -1,5 +1,6 @@
 package com.neuroguard.imaging;
 
+import com.neuroguard.common.ResourceNotFoundException;
 import com.neuroguard.imaging.service.DicomMetadataExtractor;
 import com.neuroguard.imaging.service.DicomSequenceClassifier;
 import com.neuroguard.imaging.service.DicomStorageService;
@@ -81,6 +82,17 @@ class DicomMetadataAndClassifierTest {
     void rejectsInvalidDicomBytes() {
         DicomMetadataExtractor extractor = new DicomMetadataExtractor();
         assertThrows(Exception.class, () -> extractor.extract("not a dicom file".getBytes()));
+    }
+
+    @Test
+    void reportsMissingLocalDicomFile() {
+        DicomStorageService storage = new DicomStorageService("missing-dicom-files");
+
+        ResourceNotFoundException exception = assertThrows(
+                ResourceNotFoundException.class,
+                () -> storage.loadAsResource("study/series/instance.dcm"));
+
+        assertTrue(exception.getMessage().contains("Re-upload the study on this machine"));
     }
 
     @Test

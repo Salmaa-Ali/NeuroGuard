@@ -14,6 +14,8 @@ The team shares ONE hosted Postgres, so everyone sees the same data. You do not 
    `.env` is git-ignored. Never commit it.
 3. `./mvnw spring-boot:run`. Flyway applies any new migrations to the shared DB automatically.
 
+The shared database contains DICOM study metadata only. Original DICOM files are stored on each backend machine's local disk, so upload a study on each machine that needs to display it. The default local storage directory is `backend/data/dicom` when started from `backend/`; it can be changed with `DICOM_STORAGE_DIR`.
+
 Rules for the shared DB:
 - Schema changes only through a new `src/main/resources/db/migration/V<n>__description.sql`. Never edit an applied migration (Flyway will refuse to start for everyone). Tell the team before pushing one, and renumber if two people create the same version.
 - Do not store real patient data. Prefix test records (e.g. name "TEST ...") so they are easy to clean up.
