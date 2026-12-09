@@ -11,6 +11,9 @@ import {
   ZoomTool,
 } from '@cornerstonejs/tools'
 import { API_BASE_URL } from '@/api/client'
+import { useAuth } from '@/auth/context'
+import { toApiError } from '@/api/errors'
+import { classifyDicomSeries, type TumourDemoResult } from '@/features/cdss/api'
 import { enhanceDicomInstance, useDicomStudyByUid, useSeriesInstances } from '../api'
 import { AdvancedViewerPanel } from './AdvancedViewerPanel'
 import { ensureCornerstoneInitialized } from './cornerstoneInit'
@@ -72,8 +75,13 @@ export function ViewerPage() {
   const [enhancementFilter, setEnhancementFilter] = useState<'gaussian' | 'median' | 'unsharp'>('gaussian')
   const [enhancementStrength, setEnhancementStrength] = useState(0.5)
   const [enhancedImageUrl, setEnhancedImageUrl] = useState<string | null>(null)
+  const { user } = useAuth()
+  const canRunCdss = user?.scope === 'NEUROLOGIST' || user?.scope === 'RADIOLOGIST'
   const [enhancementError, setEnhancementError] = useState<string | null>(null)
   const [enhancementBusy, setEnhancementBusy] = useState(false)
+  const [triageBusy, setTriageBusy] = useState(false)
+  const [triageError, setTriageError] = useState<string | null>(null)
+  const [triageResult, setTriageResult] = useState<TumourDemoResult | null>(null)
 
   const imageIds = useMemo(() => {
     const list = instancesQuery.data ?? []
@@ -357,6 +365,21 @@ export function ViewerPage() {
     setEnhancementError(null)
   }
 
+  async function handleRunSliceTriage() {
+    const activeInstance = instancesQuery.data?.[sliceIndex]
+    if (!selectedSeriesId || !activeInstance) return
+    setTriageBusy(true)
+    setTriageError(null)
+    try {
+      const res = await classifyDicomSeries(selectedSeriesId, activeInstance.id)
+      setTriageResult(res)
+    } catch (err) {
+      setTriageError(toApiError(err).message)
+    } finally {
+      setTriageBusy(false)
+    }
+  }
+
   function handleReset() {
     setInverted(false)
     setFlipH(false)
@@ -587,8 +610,42 @@ export function ViewerPage() {
             <button type="button" onClick={handleReturnToOriginal} className="rounded border px-2.5 py-1.5">Return to original</button>
           </>
         )}
+        {canRunCdss && (
+          <button
+            type="button"
+            onClick={() => void handleRunSliceTriage()}
+            disabled={triageBusy || !instancesQuery.data?.[sliceIndex]}
+            className="ml-auto rounded bg-primary px-2.5 py-1.5 font-medium text-primary-foreground disabled:opacity-40"
+          >
+            {triageBusy ? 'Running CDSS-B...' : 'Run CDSS-B on slice'}
+          </button>
+        )}
         </>)}
       </div>
+
+      {triageError && <div role="alert" className="rounded border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">{triageError}</div>}
+
+      {triageResult && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-semibold">
+              CDSS-B (Slice #{sliceIndex + 1}): {triageResult.predictedClass} ({(triageResult.confidence * 100).toFixed(1)}%)
+            </span>
+            <span className="text-muted-foreground">
+              {Object.entries(triageResult.classProbabilities)
+                .map(([k, v]) => `${k}: ${(v * 100).toFixed(1)}%`)
+                .join(' · ')}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setTriageResult(null)}
+            className="rounded border px-2 py-0.5 text-xs hover:bg-accent"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {enhancementError && <div role="alert" className="rounded border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">{enhancementError}</div>}
 

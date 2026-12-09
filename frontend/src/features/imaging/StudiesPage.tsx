@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { toApiError } from '@/api/errors'
+import { ACCESS, isAllowed } from '@/auth/access'
+import { useAuth } from '@/auth/context'
 import { DataCard, EmptyState } from '@/components/app/DataTable'
 import { PageHeader } from '@/components/app/PageHeader'
 import { Input } from '@/components/ui/input'
@@ -89,6 +91,8 @@ function SeriesTable({
 }
 
 export function StudiesPage() {
+  const { user } = useAuth()
+  const canRunCdss = isAllowed(user, ACCESS.cdss)
   const [search, setSearch] = useState('')
   const studiesQuery = useDicomStudies()
 
@@ -155,7 +159,7 @@ export function StudiesPage() {
                     <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
                       {study.patientMatchStatus}
                     </span>
-                    {study.orderId && (
+                    {study.orderId && canRunCdss && (
                       <Link
                         to={`/mri-orders/${encodeURIComponent(study.orderId)}/cdss`}
                         className="inline-flex items-center justify-center rounded-md border border-input bg-background px-3 py-1.5 text-xs font-medium hover:bg-accent"

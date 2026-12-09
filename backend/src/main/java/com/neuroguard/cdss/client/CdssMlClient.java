@@ -18,6 +18,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.Map;
 
 @Component
@@ -76,6 +77,58 @@ public class CdssMlClient {
             String detail = extractDetail(ex.getResponseBodyAsString());
             if (ex.getStatusCode().is4xxClientError()) {
                 throw new BadRequestException(detail != null ? detail : "Invalid image for CDSS-B classification.", "file");
+            }
+            throw new ResponseStatusException(
+                HttpStatus.BAD_GATEWAY,
+                detail != null ? detail : "CDSS-B ML service returned an error."
+            );
+        } catch (RestClientException ex) {
+            throw new ResponseStatusException(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "CDSS-B ML service is unavailable. Ensure the ML service is running."
+            );
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> classifyDicom(
+        List<byte[]> dicomFiles,
+        List<String> filenames
+    ) {
+        if (dicomFiles == null || dicomFiles.isEmpty()) {
+            throw new BadRequestException("At least one DICOM file is required for CDSS-B classification.", "files");
+        }
+
+        MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+        for (int i = 0; i < dicomFiles.size(); i++) {
+            byte[] bytes = dicomFiles.get(i);
+            String rawName = (filenames != null && i < filenames.size()) ? filenames.get(i) : null;
+            String safeFilename = (rawName == null || rawName.isBlank()) ? "slice_" + i + ".dcm" : rawName;
+
+            ByteArrayResource resource = new ByteArrayResource(bytes) {
+                @Override
+                public String getFilename() {
+                    return safeFilename;
+                }
+            };
+
+            HttpHeaders partHeaders = new HttpHeaders();
+            partHeaders.setContentType(MediaType.parseMediaType("application/dicom"));
+            partHeaders.setContentDispositionFormData("files", safeFilename);
+            body.add("files", new HttpEntity<>(resource, partHeaders));
+        }
+
+        try {
+            return client.post()
+                .uri("/internal/cdss/classify-dicom")
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(body)
+                .retrieve()
+                .body(Map.class);
+        } catch (RestClientResponseException ex) {
+            String detail = extractDetail(ex.getResponseBodyAsString());
+            if (ex.getStatusCode().is4xxClientError()) {
+                throw new BadRequestException(detail != null ? detail : "Invalid DICOM for CDSS-B classification.", "files");
             }
             throw new ResponseStatusException(
                 HttpStatus.BAD_GATEWAY,

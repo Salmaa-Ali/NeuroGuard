@@ -9,15 +9,16 @@ import {
 } from '@/components/app/DataTable'
 
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 
 import { toApiError } from '@/api/errors'
+import { ACCESS, isAllowed } from '@/auth/access'
+import { useAuth } from '@/auth/context'
 
 import {
   useCdssResults,
-  useRunCdss,
   useRunCdssFromDicom,
+  useRunTumourTriageOnOrder,
   useReviewCdss,
   type CdssResult,
   type ClinicianDecision,
@@ -160,6 +161,67 @@ function ResultCard({
 }) {
   const output = result.output
 
+  if (result.type === 'TUMOUR_TRIAGE') {
+    const confidencePct =
+      typeof output.confidence === 'number'
+        ? `${(output.confidence * 100).toFixed(2)}%`
+        : '—'
+    return (
+      <div className="space-y-4 rounded-xl border p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="font-semibold">
+              CDSS-B Tumour Triage: {output.predictedClass || 'Result'}
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              {result.type} · {result.modelVersion}
+              {output.sequenceType ? ` · Sequence: ${output.sequenceType}` : ''}
+            </p>
+          </div>
+          <span className="rounded-full bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-800">
+            Confidence: {confidencePct}
+          </span>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-lg bg-muted p-3">
+            <p className="text-xs text-muted-foreground">Predicted class</p>
+            <p className="mt-1 text-sm font-semibold">{output.predictedClass || '—'}</p>
+          </div>
+          <div className="rounded-lg bg-muted p-3">
+            <p className="text-xs text-muted-foreground">Slices evaluated</p>
+            <p className="mt-1 text-sm">
+              {output.slicesEvaluated ?? 1} / {output.totalSlices ?? 1}
+              {output.bestSlice?.instanceNumber != null
+                ? ` (peak slice #${output.bestSlice.instanceNumber})`
+                : ''}
+            </p>
+          </div>
+        </div>
+
+        {output.classProbabilities && (
+          <div className="space-y-1 rounded-lg border p-3">
+            <p className="text-xs font-semibold text-muted-foreground">Class probabilities</p>
+            {Object.entries(output.classProbabilities).map(([name, value]) => (
+              <div key={name} className="flex justify-between text-sm">
+                <span>{name}</span>
+                <span>{(Number(value) * 100).toFixed(2)}%</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+          Assistive decision support only. Clinician review is required.
+        </div>
+
+        <p className="text-xs text-muted-foreground">Series UID: {result.seriesUid}</p>
+
+        <ReviewSection result={result} orderId={orderId} />
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-4 rounded-xl border p-5">
 
@@ -270,54 +332,32 @@ function ResultCard({
 
 export function CdssPage() {
   const { orderId = '' } = useParams()
+  const { user } = useAuth()
+  const canUploadDicom = isAllowed(user, ACCESS.dicomUpload)
 
-  const [seriesUid, setSeriesUid] = useState('')
-  const [sequences, setSequences] = useState('')
-  const [formError, setFormError] = useState('')
+  const [selectedTriageSeriesId, setSelectedTriageSeriesId] = useState('')
 
   const results = useCdssResults(orderId)
-  const run = useRunCdss(orderId)
   const runFromDicom = useRunCdssFromDicom(orderId)
+  const runTumourTriage = useRunTumourTriageOnOrder(orderId)
   const dicomStudies = useDicomStudies({ orderId }, Boolean(orderId))
   const linkedStudy = dicomStudies.data?.[0]
 
   async function handleRunFromDicom() {
-    setFormError('')
     try {
       await runFromDicom.mutateAsync()
-    } catch (error) {
-      setFormError(toApiError(error).message)
+    } catch {
+      // Displayed via runFromDicom.error
     }
   }
 
-  async function handleRun(e: React.FormEvent) {
-    e.preventDefault()
-    setFormError('')
-
-    const availableSequences = sequences
-      .split(',')
-      .map(s => s.trim())
-      .filter(Boolean)
-
-    if (!seriesUid.trim()) {
-      setFormError('Enter a series UID.')
-      return
-    }
-
-    if (availableSequences.length === 0) {
-      setFormError('Enter at least one sequence.')
-      return
-    }
-
+  async function handleRunTumourTriage() {
     try {
-      await run.mutateAsync({
-        seriesUid: seriesUid.trim(),
-        availableSequences,
+      await runTumourTriage.mutateAsync({
+        seriesId: selectedTriageSeriesId || linkedStudy?.series[0]?.id,
       })
-
-      setSequences('')
-    } catch (error) {
-      setFormError(toApiError(error).message)
+    } catch {
+      // Displayed via runTumourTriage.error
     }
   }
 
@@ -349,9 +389,9 @@ export function CdssPage() {
 
       {/* CDSS-A PROTOCOL VERIFICATION */}
 
-      {linkedStudy && (
+      {linkedStudy ? (
         <DataCard title="Linked DICOM study (auto-detected sequences)">
-          <div className="space-y-3 p-5 text-sm">
+          <div className="space-y-4 p-5 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="font-semibold">
@@ -370,66 +410,63 @@ export function CdssPage() {
                 {runFromDicom.isPending ? 'Checking protocol...' : 'Run CDSS-A on DICOM study'}
               </Button>
             </div>
-            {runFromDicom.isError && (
+
+            {linkedStudy.series.length > 0 && (
+              <div className="flex flex-wrap items-end justify-between gap-3 border-t pt-3">
+                <label className="block flex-1 space-y-1 text-xs">
+                  <span className="font-medium text-muted-foreground">
+                    Select DICOM series for CDSS-B (Tumour Triage)
+                  </span>
+                  <select
+                    value={selectedTriageSeriesId || linkedStudy.series[0]?.id || ''}
+                    onChange={e => setSelectedTriageSeriesId(e.target.value)}
+                    className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+                  >
+                    {linkedStudy.series.map(s => (
+                      <option key={s.id} value={s.id}>
+                        #{s.seriesNumber ?? '—'} · {s.sequenceType} · {s.seriesDescription || 'Untitled'} ({s.sliceCount} slices)
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => void handleRunTumourTriage()}
+                  disabled={runTumourTriage.isPending}
+                >
+                  {runTumourTriage.isPending ? 'Running CDSS-B...' : 'Run CDSS-B on DICOM series'}
+                </Button>
+              </div>
+            )}
+
+            {(runFromDicom.isError || runTumourTriage.isError) && (
               <p role="alert" className="text-sm text-destructive">
-                {toApiError(runFromDicom.error).message}
+                {toApiError(runFromDicom.error || runTumourTriage.error).message}
               </p>
             )}
           </div>
         </DataCard>
-      )}
-
-      <DataCard title="Run MRI protocol verification">
-
-        <form
-          onSubmit={handleRun}
-          className="space-y-4 p-5"
-        >
-
-          <label className="block space-y-2 text-sm">
-            Series Instance UID
-
-            <Input
-              value={seriesUid}
-              onChange={e => setSeriesUid(e.target.value)}
-              placeholder="Enter series UID"
-              maxLength={128}
-            />
-          </label>
-
-          <label className="block space-y-2 text-sm">
-            Available MRI sequences
-
-            <Textarea
-              value={sequences}
-              onChange={e => setSequences(e.target.value)}
-              placeholder="Example: T1, T2, FLAIR, DWI"
-            />
-          </label>
-
-          <p className="text-xs text-muted-foreground">
-            Temporary manual input until automatic DICOM
-            sequence extraction is integrated.
-          </p>
-
-          {(formError || run.isError) && (
-            <p role="alert" className="text-sm text-destructive">
-              {formError || toApiError(run.error).message}
+      ) : (
+        <DataCard title="DICOM study integration">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-5 text-sm">
+            <p className="text-muted-foreground">
+              No verified DICOM study is linked to this MRI order yet.{' '}
+              {canUploadDicom
+                ? 'Upload or reconcile a DICOM study to run CDSS-A and CDSS-B directly on DICOM data.'
+                : 'An MRI Technologist must upload and reconcile the DICOM study before CDSS-A and CDSS-B can run.'}
             </p>
-          )}
-
-          <Button
-            type="submit"
-            disabled={run.isPending}
-          >
-            {run.isPending
-              ? 'Checking protocol...'
-              : 'Run CDSS-A'}
-          </Button>
-
-        </form>
-
-      </DataCard>
+            {canUploadDicom && (
+              <Link
+                to="/dicom-upload"
+                className="inline-flex items-center justify-center rounded-md border border-input bg-background px-3 py-1.5 text-xs font-medium hover:bg-accent"
+              >
+                Upload DICOM
+              </Link>
+            )}
+          </div>
+        </DataCard>
+      )}
 
       {/* PREVIOUS RESULTS */}
 

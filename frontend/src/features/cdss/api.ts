@@ -25,6 +25,13 @@ import {
     createdAt: string
   }
   
+  export interface TumourBestSlice {
+    instanceNumber?: number
+    sliceIndex?: number
+    predictedClass?: string
+    confidence?: number
+  }
+
   export interface CdssOutput {
     indicationCategory?: string
     mandatorySequences?: string[]
@@ -34,6 +41,15 @@ import {
     warning?: string
     assistiveOnly?: boolean
     requiresClinicianReview?: boolean
+    predictedClass?: string
+    confidence?: number
+    classProbabilities?: Record<string, number>
+    inputMode?: string
+    slicesEvaluated?: number
+    totalSlices?: number
+    bestSlice?: TumourBestSlice
+    sequenceType?: string
+    seriesDescription?: string
   
     [key: string]: unknown
   }
@@ -143,6 +159,36 @@ import {
       },
     })
   }
+
+  async function runTumourTriageOnOrder(
+    orderId: string,
+    params?: { seriesId?: string; instanceId?: string }
+  ): Promise<CdssResult> {
+    const response = await api.post<CdssResult>(
+      `/api/mri-orders/${encodeURIComponent(orderId)}/cdss/tumour-triage`,
+      null,
+      { params }
+    )
+    return {
+      ...response.data,
+      reviews: response.data.reviews ?? [],
+      missingSequences: response.data.missingSequences ?? [],
+      output: response.data.output ?? {},
+    }
+  }
+
+  export function useRunTumourTriageOnOrder(orderId: string) {
+    const queryClient = useQueryClient()
+    return useMutation({
+      mutationFn: (params?: { seriesId?: string; instanceId?: string }) =>
+        runTumourTriageOnOrder(orderId, params),
+      onSuccess: () => {
+        void queryClient.invalidateQueries({
+          queryKey: ['cdss-results', orderId],
+        })
+      },
+    })
+  }
   
   // =====================================================
   // CDSS-A: CLINICIAN REVIEW
@@ -191,6 +237,14 @@ import {
     modelVersion: string
     assistiveOnly: boolean
     requiresClinicianReview: boolean
+    inputMode?: string
+    slicesEvaluated?: number
+    totalSlices?: number
+    bestSlice?: TumourBestSlice
+    seriesId?: string
+    sequenceType?: string
+    orderId?: string
+    cdssResultId?: string
   }
   
   export async function classifyDemoImage(
@@ -209,6 +263,41 @@ import {
       }
     )
   
-  return response.data
-}
+    return response.data
+  }
+
+  export async function classifyDicomFiles(
+    files: File[]
+  ): Promise<TumourDemoResult> {
+    const formData = new FormData()
+    for (const file of files) {
+      formData.append('files', file, file.name)
+    }
+
+    const response = await api.post<TumourDemoResult>(
+      '/api/cdss/demo/classify-dicom',
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      }
+    )
+
+    return response.data
+  }
+
+  export async function classifyDicomSeries(
+    seriesId: string,
+    instanceId?: string
+  ): Promise<TumourDemoResult> {
+    const response = await api.post<TumourDemoResult>(
+      `/api/dicom/series/${encodeURIComponent(seriesId)}/cdss/tumour-triage`,
+      null,
+      {
+        params: instanceId ? { instanceId } : undefined,
+      }
+    )
+    return response.data
+  }
   

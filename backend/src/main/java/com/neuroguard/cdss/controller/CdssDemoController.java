@@ -2,6 +2,7 @@
 package com.neuroguard.cdss.controller;
 
 import com.neuroguard.cdss.client.CdssMlClient;
+import com.neuroguard.cdss.service.TumourTriageService;
 import com.neuroguard.common.BadRequestException;
 import com.neuroguard.security.Authz;
 import org.springframework.http.MediaType;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -18,9 +20,11 @@ import java.util.Map;
 public class CdssDemoController {
 
     private final CdssMlClient mlClient;
+    private final TumourTriageService tumourTriageService;
 
-    public CdssDemoController(CdssMlClient mlClient) {
+    public CdssDemoController(CdssMlClient mlClient, TumourTriageService tumourTriageService) {
         this.mlClient = mlClient;
+        this.tumourTriageService = tumourTriageService;
     }
 
     @PostMapping(
@@ -46,6 +50,17 @@ public class CdssDemoController {
             file.getOriginalFilename(),
             contentType
         );
+    }
+
+    @PostMapping(
+        value = "/classify-dicom",
+        consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
+    @PreAuthorize(Authz.CDSS_RUN)
+    public Map<String, Object> classifyDicom(
+        @RequestParam("files") List<MultipartFile> files
+    ) {
+        return tumourTriageService.classifyUploadedDicom(files);
     }
 
     private static String resolveImageContentType(String contentType, String filename) {

@@ -4,9 +4,17 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.neuroguard.appointment.entity.Appointment;
 import com.neuroguard.appointment.entity.AppointmentStatus;
 import com.neuroguard.appointment.repository.AppointmentRepository;
+import com.neuroguard.imaging.entity.DicomInstance;
+import com.neuroguard.imaging.entity.DicomSeries;
+import com.neuroguard.imaging.entity.DicomStudy;
 import com.neuroguard.imaging.entity.MriOrder;
 import com.neuroguard.imaging.entity.MriOrderStatus;
+import com.neuroguard.imaging.entity.PatientMatchStatus;
+import com.neuroguard.imaging.repository.DicomInstanceRepository;
+import com.neuroguard.imaging.repository.DicomSeriesRepository;
+import com.neuroguard.imaging.repository.DicomStudyRepository;
 import com.neuroguard.imaging.repository.MriOrderRepository;
+import com.neuroguard.imaging.service.DicomStorageService;
 import com.neuroguard.staff.entity.Staff;
 import com.neuroguard.support.AbstractIntegrationTest;
 import com.sun.net.httpserver.HttpServer;
@@ -58,6 +66,16 @@ class CdssTest extends AbstractIntegrationTest {
                 os.write(resp);
             }
         });
+        mlStubServer.createContext("/internal/cdss/classify-dicom", exchange -> {
+            lastContentType = exchange.getRequestHeaders().getFirst("Content-Type");
+            lastReceivedBody = exchange.getRequestBody().readAllBytes();
+            byte[] resp = mlStubBody.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(mlStubStatus, resp.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(resp);
+            }
+        });
         mlStubServer.start();
     }
 
@@ -78,6 +96,18 @@ class CdssTest extends AbstractIntegrationTest {
 
     @Autowired
     private MriOrderRepository mriOrderRepository;
+
+    @Autowired
+    private DicomStudyRepository dicomStudyRepository;
+
+    @Autowired
+    private DicomSeriesRepository dicomSeriesRepository;
+
+    @Autowired
+    private DicomInstanceRepository dicomInstanceRepository;
+
+    @Autowired
+    private DicomStorageService dicomStorageService;
 
     private MriOrder createOrder(MriOrderStatus status, String indication) {
         Appointment appt = new Appointment();
@@ -216,5 +246,57 @@ class CdssTest extends AbstractIntegrationTest {
                 .header("Authorization", bearer(neurologist)));
         assertStandardError(corruptRes, 400);
         corruptRes.andExpect(jsonPath("$.message").value("Cannot identify image file"));
+    }
+
+    @Test
+    void cdssBRunsOnStoredDicomStudyAndUploadedDicom() throws Exception {
+        mlStubStatus = 200;
+        mlStubBody = """
+                {"predictedClass":"MENINGIOMA","confidence":0.92,"classProbabilities":{"GLIOMA":0.03,"MENINGIOMA":0.92,"NOTUMOR":0.03,"PITUITARY":0.02},"modelVersion":"resnet50-brain-mri-v1","assistiveOnly":true,"requiresClinicianReview":true,"inputMode":"DICOM_SERIES","slicesEvaluated":1,"totalSlices":1}
+                """;
+
+        MriOrder order = createOrder(MriOrderStatus.ACQUIRED, "Rule out meningioma");
+        DicomStudy study = new DicomStudy();
+        study.setOrder(order);
+        study.setPatient(patientA);
+        study.setStudyInstanceUid("1.2.840.10008.99." + UUID.randomUUID());
+        study.setAccessionNumber(order.getAccessionNumber());
+        study.setPatientMatchStatus(PatientMatchStatus.MATCHED);
+        study = dicomStudyRepository.saveAndFlush(study);
+
+        DicomSeries series = new DicomSeries();
+        series.setStudy(study);
+        series.setSeriesInstanceUid("1.2.840.10008.99.1." + UUID.randomUUID());
+        series.setSequenceType("T1+C");
+        series.setSliceCount(1);
+        series = dicomSeriesRepository.saveAndFlush(series);
+
+        String sopUid = "1.2.840.10008.99.1.1." + UUID.randomUUID();
+        String path = dicomStorageService.store(study.getStudyInstanceUid(), series.getSeriesInstanceUid(), sopUid, new byte[]{1, 2, 3, 4});
+        DicomInstance inst = new DicomInstance();
+        inst.setSeries(series);
+        inst.setSopInstanceUid(sopUid);
+        inst.setInstanceNumber(1);
+        inst.setFilePath(path);
+        inst.setFileSizeBytes(4);
+        inst = dicomInstanceRepository.saveAndFlush(inst);
+
+        postJson("/api/mri-orders/" + order.getId() + "/cdss/tumour-triage?seriesId=" + series.getId(), bearer(radiologist), Map.of())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("TUMOUR_TRIAGE"))
+                .andExpect(jsonPath("$.output.predictedClass").value("MENINGIOMA"));
+
+        postJson("/api/dicom/series/" + series.getId() + "/cdss/tumour-triage?instanceId=" + inst.getId(), bearer(neurologist), Map.of())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.predictedClass").value("MENINGIOMA"))
+                .andExpect(jsonPath("$.orderId").value(order.getId().toString()));
+
+        MockMultipartFile dcmFile = new MockMultipartFile(
+                "files", "slice1.dcm", "application/dicom", new byte[]{1, 2, 3, 4});
+        mockMvc.perform(MockMvcRequestBuilders.multipart("/api/cdss/demo/classify-dicom")
+                        .file(dcmFile)
+                        .header("Authorization", bearer(radiologist)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.predictedClass").value("MENINGIOMA"));
     }
 }

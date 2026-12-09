@@ -196,6 +196,12 @@ public class DicomStudyService {
         }
 
         study = studies.saveAndFlush(study);
+        for (DicomStudy other : studies.findByOrderIdOrderByCreatedAtDesc(order.getId())) {
+            if (!other.getId().equals(study.getId())) {
+                other.setOrder(null);
+                studies.save(other);
+            }
+        }
         auditService.record(caller.actorType(), caller.id(), AuditAction.DICOM_STUDY_RECONCILED,
                 "DICOM_STUDY", study.getId());
 
