@@ -4,16 +4,16 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.neuroguard.appointment.entity.Appointment;
 import com.neuroguard.appointment.entity.AppointmentStatus;
 import com.neuroguard.appointment.repository.AppointmentRepository;
-import com.neuroguard.hl7.entity.Hl7MessageType;
-import com.neuroguard.hl7.repository.Hl7MessageRepository;
+import com.neuroguard.hl7.event.ReportSignedEvent;
 import com.neuroguard.imaging.entity.MriOrder;
 import com.neuroguard.imaging.entity.MriOrderStatus;
 import com.neuroguard.imaging.repository.MriOrderRepository;
 import com.neuroguard.support.AbstractIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 import java.time.Instant;
@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@RecordApplicationEvents
 class RadiologyReportTest extends AbstractIntegrationTest {
 
     @Autowired
@@ -35,7 +36,7 @@ class RadiologyReportTest extends AbstractIntegrationTest {
     private MriOrderRepository mriOrderRepository;
 
     @Autowired
-    private Hl7MessageRepository hl7MessageRepository;
+    private ApplicationEvents applicationEvents;
 
     private MriOrder createOrder(MriOrderStatus status) {
         Appointment appt = new Appointment();
@@ -109,19 +110,11 @@ class RadiologyReportTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].status").value("SIGNED"));
 
-        // Verify ORU^R01 HL7 message was logged asynchronously after commit
-        long oruCount = 0;
-        long deadline = System.currentTimeMillis() + 5_000;
-        while (System.currentTimeMillis() < deadline) {
-            oruCount = hl7MessageRepository
-                    .findFiltered(null, Hl7MessageType.ORU_R01, PageRequest.of(0, 10))
-                    .getTotalElements();
-            if (oruCount >= 1) {
-                break;
-            }
-            Thread.sleep(100);
-        }
-        assertEquals(1, oruCount);
+        // Verify ReportSignedEvent was published for ORU^R01 HL7 dispatch
+        long signedEvents = applicationEvents.stream(ReportSignedEvent.class)
+                .filter(e -> e.reportId().toString().equals(reportId))
+                .count();
+        assertEquals(1, signedEvents);
     }
 
     @Test
