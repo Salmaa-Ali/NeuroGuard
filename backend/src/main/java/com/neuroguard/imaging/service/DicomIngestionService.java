@@ -188,11 +188,19 @@ public class DicomIngestionService {
                 resolvedOrder = orders.findByAccessionNumber(study.getAccessionNumber()).orElse(null);
             }
 
-            if (study.getPatientMatchStatus() != PatientMatchStatus.RECONCILED) {
+            boolean explicitOrderChanged = explicitOrder != null
+                    && (study.getOrder() == null || !study.getOrder().getId().equals(explicitOrder.getId()));
+            if (study.getPatientMatchStatus() != PatientMatchStatus.RECONCILED || explicitOrderChanged) {
+                if (explicitOrderChanged) {
+                    study.setAccessionNumber(explicitOrder.getAccessionNumber());
+                }
                 verifyAndLinkOrder(study, resolvedOrder);
             }
 
             study = studies.saveAndFlush(study);
+            if (study.getPatientMatchStatus() == PatientMatchStatus.MATCHED && study.getOrder() != null) {
+                unlinkOtherStudiesFromOrder(study.getOrder().getId(), study.getId());
+            }
 
             for (var seriesEntry : seriesMap.entrySet()) {
                 String seriesUid = seriesEntry.getKey();
@@ -262,6 +270,15 @@ public class DicomIngestionService {
                 errors,
                 importedStudies
         );
+    }
+
+    private void unlinkOtherStudiesFromOrder(UUID orderId, UUID keepStudyId) {
+        for (DicomStudy other : studies.findByOrderIdOrderByCreatedAtDesc(orderId)) {
+            if (!other.getId().equals(keepStudyId)) {
+                other.setOrder(null);
+                studies.save(other);
+            }
+        }
     }
 
     private void verifyAndLinkOrder(DicomStudy study, MriOrder order) {

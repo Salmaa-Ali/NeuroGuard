@@ -41,6 +41,8 @@ export const ACCESS = {
   mriOrders: { roles: ['PATIENT'], scopes: ['NEUROLOGIST', 'RADIOLOGIST', 'MRI_TECHNOLOGIST'] },
   clinical: { scopes: ['NEUROLOGIST'] },
   studies: { scopes: ['RADIOLOGIST'] },
+  /** Route access for /studies and /studies/:studyUid/viewer (matches Authz.DICOM_READ). */
+  studiesRead: { scopes: ['RADIOLOGIST', 'NEUROLOGIST', 'MRI_TECHNOLOGIST'] },
   dicomUpload: { scopes: ['MRI_TECHNOLOGIST'] },
   reports: { roles: ['ADMIN'], scopes: ['RADIOLOGIST'] },
   /** Sidebar entry "Scanners & QA": biomedical engineer and admin. */

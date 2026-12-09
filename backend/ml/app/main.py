@@ -3,7 +3,7 @@ from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.responses import Response
 from PIL import UnidentifiedImageError
 from app.dicom_processor import enhance_dicom_bytes, process_dicom_files
-from app.predict import predict_image
+from app.predict import predict_dicom_series, predict_dicom_slice, predict_image
 
 app = FastAPI(title="NeuroGuard CDSS-B")
 
@@ -27,6 +27,36 @@ async def classify_image(file: UploadFile = File(...)):
     except HTTPException:
         raise
     except (ValueError, UnidentifiedImageError) as error:
+        raise HTTPException(
+            status_code=422,
+            detail=str(error)
+        )
+    except RuntimeError as error:
+        raise HTTPException(
+            status_code=503,
+            detail=str(error)
+        )
+
+
+@app.post("/internal/cdss/classify-dicom")
+async def classify_dicom(files: list[UploadFile] = File(...)):
+    try:
+        uploaded_data = []
+        for file in files:
+            data = await file.read()
+            if data:
+                uploaded_data.append(data)
+
+        if not uploaded_data:
+            raise ValueError("No DICOM files were provided.")
+
+        if len(uploaded_data) == 1:
+            return predict_dicom_slice(uploaded_data[0])
+        return predict_dicom_series(uploaded_data)
+
+    except HTTPException:
+        raise
+    except ValueError as error:
         raise HTTPException(
             status_code=422,
             detail=str(error)

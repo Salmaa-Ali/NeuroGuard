@@ -31,4 +31,6 @@ public final class AuditAction {
     public static final String DICOM_UPLOADED = "DICOM_UPLOADED";
     public static final String DICOM_STUDY_RECONCILED = "DICOM_STUDY_RECONCILED";
     public static final String HL7_MESSAGE_RETRIED = "HL7_MESSAGE_RETRIED";
+    public static final String REPORT_CREATED = "REPORT_CREATED";
+    public static final String REPORT_SIGNED = "REPORT_SIGNED";
 }

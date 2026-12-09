@@ -17,6 +17,8 @@ import com.neuroguard.imaging.entity.MriOrder;
 import com.neuroguard.imaging.repository.MriOrderRepository;
 import com.neuroguard.patient.entity.Patient;
 import com.neuroguard.patient.repository.PatientRepository;
+import com.neuroguard.report.entity.RadiologyReport;
+import com.neuroguard.report.repository.RadiologyReportRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -38,6 +40,7 @@ public class Hl7DispatchService {
     private final PatientRepository patientRepository;
     private final AppointmentRepository appointmentRepository;
     private final MriOrderRepository mriOrderRepository;
+    private final RadiologyReportRepository reportRepository;
     private final Hl7MessageBuilder messageBuilder;
     private final MllpClientService mllpClient;
     private final AuditService auditService;
@@ -109,6 +112,42 @@ public class Hl7DispatchService {
         msg.setPatient(order.getPatient());
         msg.setAppointment(order.getAppointment());
         msg.setMriOrder(order);
+        hl7Repository.save(msg);
+
+        transmitAndUpdate(msg);
+    }
+
+    @Transactional
+    public void sendOruR01(UUID reportId) {
+        RadiologyReport report = reportRepository.findById(reportId).orElse(null);
+        if (report == null) {
+            log.warn("Skipping ORU^R01: radiology report {} not found", reportId);
+            return;
+        }
+        String combinedFindings = report.getImpression() != null && !report.getImpression().isBlank()
+                ? report.getFindings() + "\nImpression: " + report.getImpression()
+                : report.getFindings();
+
+        String controlId = messageBuilder.newControlId();
+        String raw = messageBuilder.buildOruR01(
+                report.getPatient(),
+                report.getOrder().getAccessionNumber(),
+                report.getRadiologist().getName(),
+                combinedFindings,
+                report.getIcd10Code(),
+                controlId
+        );
+
+        Hl7Message msg = new Hl7Message();
+        msg.setMessageControlId(controlId);
+        msg.setMessageType(Hl7MessageType.ORU_R01);
+        msg.setDirection(Hl7Direction.OUTBOUND);
+        msg.setStatus(Hl7MessageStatus.PENDING);
+        msg.setRawMessage(raw);
+        msg.setPatient(report.getPatient());
+        msg.setAppointment(report.getOrder().getAppointment());
+        msg.setMriOrder(report.getOrder());
+        msg.setReportId(report.getId());
         hl7Repository.save(msg);
 
         transmitAndUpdate(msg);

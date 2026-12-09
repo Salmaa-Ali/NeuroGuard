@@ -103,4 +103,17 @@ public final class Authz {
     /** EMR read-back screen: Neurologist or Radiologist. */
     public static final String EMR_READ =
             "hasRole('CLINICAL_STAFF') and @access.hasAnyScope('NEUROLOGIST','RADIOLOGIST')";
+
+    /** Radiology reports: Radiologist writes/signs; Radiologist, Neurologist, Admin read all; Patient reads own signed. */
+    public static final String REPORT_WRITE =
+            "hasRole('CLINICAL_STAFF') and @access.hasAnyScope('RADIOLOGIST')";
+
+    public static final String REPORT_READ_ALL =
+            "hasRole('ADMIN') or (hasRole('CLINICAL_STAFF') and @access.hasAnyScope('RADIOLOGIST','NEUROLOGIST'))";
+
+    public static final String REPORT_READ_BY_PATIENT =
+            REPORT_READ_ALL + " or @access.isSelf(#patientId)";
+
+    public static final String REPORT_READ_BY_RECORD =
+            REPORT_READ_ALL + " or hasRole('PATIENT')";
 }

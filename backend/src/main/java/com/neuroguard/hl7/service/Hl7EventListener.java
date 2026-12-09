@@ -3,6 +3,7 @@ package com.neuroguard.hl7.service;
 import com.neuroguard.hl7.event.AppointmentBookedEvent;
 import com.neuroguard.hl7.event.MriOrderCreatedEvent;
 import com.neuroguard.hl7.event.PatientRegisteredEvent;
+import com.neuroguard.hl7.event.ReportSignedEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
@@ -33,5 +34,11 @@ public class Hl7EventListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onMriOrderCreated(MriOrderCreatedEvent event) {
         dispatchService.sendOrmO01(event.orderId());
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onReportSigned(ReportSignedEvent event) {
+        dispatchService.sendOruR01(event.reportId());
     }
 }

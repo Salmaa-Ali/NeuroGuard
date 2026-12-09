@@ -187,6 +187,39 @@ export function EmrRecordsPage() {
               </div>
             )}
           </DataCard>
+
+          <DataCard title={`Radiology reports (${emrQuery.data.reports.length})`}>
+            {emrQuery.data.reports.length === 0 ? (
+              <EmptyState text="No radiology reports synced to the EMR for this patient yet." />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="bg-muted/40">
+                    <tr>
+                      <th className={th}>Accession #</th>
+                      <th className={th}>Radiologist</th>
+                      <th className={th}>ICD-10</th>
+                      <th className={th}>Findings</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {emrQuery.data.reports.map((r, idx) => (
+                      <tr key={idx} className="transition-colors hover:bg-muted/30">
+                        <td className={cn(td, 'font-mono text-xs font-semibold text-primary')}>
+                          {r.accession_number || '—'}
+                        </td>
+                        <td className={td}>{r.radiologist || '—'}</td>
+                        <td className={cn(td, 'font-mono text-xs text-muted-foreground')}>
+                          {r.icd10_code || '—'}
+                        </td>
+                        <td className={cn(td, 'whitespace-pre-wrap')}>{r.findings || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </DataCard>
         </div>
       ) : null}
     </>

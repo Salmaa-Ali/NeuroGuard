@@ -13,11 +13,60 @@ describe('CDSS-A and CDSS-B pages', () => {
     expect(nav.some((item) => item.to === '/cdss/tumour-triage')).toBe(true)
   })
 
-  it('runs CDSS-A protocol check and submits clinician review', async () => {
+  it('runs CDSS-A protocol check on linked DICOM study and submits clinician review', async () => {
     let resultsList: unknown[] = []
     server.use(
       http.get(`${API}/api/mri-orders/order-1/cdss`, () => HttpResponse.json(resultsList)),
-      http.post(`${API}/api/mri-orders/order-1/cdss/run`, async () => {
+      http.get(`${API}/api/dicom/studies`, () =>
+        HttpResponse.json([
+          {
+            id: 'study-1',
+            studyInstanceUid: '1.2.3',
+            orderId: 'order-1',
+            patientId: 'pat-1',
+            patientNumber: 'P-001',
+            patientName: 'Test Patient',
+            scannerId: null,
+            scannerName: null,
+            accessionNumber: 'ACC-2026-0001',
+            dicomPatientId: 'P-001',
+            dicomPatientName: 'Test Patient',
+            studyDescription: 'Brain MRI',
+            studyDate: '20261201',
+            modality: 'MR',
+            institutionName: null,
+            manufacturer: null,
+            manufacturerModelName: null,
+            stationName: null,
+            deviceSerialNumber: null,
+            patientMatchStatus: 'MATCHED',
+            mismatchReason: null,
+            reconciledByName: null,
+            reconciledAt: null,
+            reconciliationNotes: null,
+            createdAt: '2026-12-01T10:00:00Z',
+            series: [
+              {
+                id: 'series-1',
+                studyId: 'study-1',
+                seriesInstanceUid: '1.2.3.4',
+                seriesNumber: 1,
+                modality: 'MR',
+                seriesDescription: 'AX T1',
+                sequenceType: 'T1',
+                sliceThickness: 1.0,
+                repetitionTime: 500,
+                echoTime: 10,
+                magneticFieldStrength: 3.0,
+                rows: 256,
+                columns: 256,
+                sliceCount: 20,
+              },
+            ],
+          },
+        ]),
+      ),
+      http.post(`${API}/api/mri-orders/order-1/cdss/run-from-dicom`, async () => {
         const created = {
           id: 'res-1',
           orderId: 'order-1',
@@ -60,9 +109,7 @@ describe('CDSS-A and CDSS-B pages', () => {
 
     expect(await screen.findByText('No CDSS results available for this MRI order.')).toBeInTheDocument()
 
-    await user.type(screen.getByPlaceholderText('Enter series UID'), '1.2.3.4')
-    await user.type(screen.getByPlaceholderText('Example: T1, T2, FLAIR, DWI'), 'T1, T2, FLAIR')
-    await user.click(screen.getByRole('button', { name: 'Run CDSS-A' }))
+    await user.click(await screen.findByRole('button', { name: 'Run CDSS-A on DICOM study' }))
 
     expect(await screen.findByText('BRAIN TUMOUR MASS')).toBeInTheDocument()
     expect(screen.getAllByText('Missing mandatory sequences').length).toBeGreaterThan(0)
@@ -75,6 +122,7 @@ describe('CDSS-A and CDSS-B pages', () => {
 
   it('runs CDSS-B tumour triage demo and renders server ApiError message on failure', async () => {
     server.use(
+      http.get(`${API}/api/dicom/studies`, () => HttpResponse.json([])),
       http.post(`${API}/api/cdss/demo/classify`, () =>
         HttpResponse.json({
           predictedClass: 'GLIOMA',
@@ -110,5 +158,84 @@ describe('CDSS-A and CDSS-B pages', () => {
 
     await user.click(screen.getByRole('button', { name: 'Run CDSS-B demo' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('CDSS-B ML service is unavailable.')
+  })
+
+  it('runs CDSS-B on a verified DICOM series from stored studies', async () => {
+    server.use(
+      http.get(`${API}/api/dicom/studies`, () =>
+        HttpResponse.json([
+          {
+            id: 'study-1',
+            studyInstanceUid: '1.2.3',
+            orderId: 'order-1',
+            patientId: 'pat-1',
+            patientNumber: 'P-001',
+            patientName: 'Test Patient',
+            scannerId: null,
+            scannerName: null,
+            accessionNumber: 'ACC-2026-0001',
+            dicomPatientId: 'P-001',
+            dicomPatientName: 'Test Patient',
+            studyDescription: 'Brain MRI',
+            studyDate: '20261201',
+            modality: 'MR',
+            institutionName: null,
+            manufacturer: null,
+            manufacturerModelName: null,
+            stationName: null,
+            deviceSerialNumber: null,
+            patientMatchStatus: 'MATCHED',
+            mismatchReason: null,
+            reconciledByName: null,
+            reconciledAt: null,
+            reconciliationNotes: null,
+            createdAt: '2026-12-01T10:00:00Z',
+            series: [
+              {
+                id: 'series-1',
+                studyId: 'study-1',
+                seriesInstanceUid: '1.2.3.4',
+                seriesNumber: 1,
+                modality: 'MR',
+                seriesDescription: 'AX T1 POST',
+                sequenceType: 'T1+C',
+                sliceThickness: 1.0,
+                repetitionTime: 500,
+                echoTime: 10,
+                magneticFieldStrength: 3.0,
+                rows: 256,
+                columns: 256,
+                sliceCount: 24,
+              },
+            ],
+          },
+        ]),
+      ),
+      http.post(`${API}/api/dicom/series/series-1/cdss/tumour-triage`, () =>
+        HttpResponse.json({
+          predictedClass: 'MENINGIOMA',
+          confidence: 0.885,
+          classProbabilities: { GLIOMA: 0.05, MENINGIOMA: 0.885, NOTUMOR: 0.04, PITUITARY: 0.025 },
+          modelVersion: 'resnet50-brain-mri-v1',
+          assistiveOnly: true,
+          requiresClinicianReview: true,
+          inputMode: 'DICOM_SERIES',
+          slicesEvaluated: 5,
+          totalSlices: 24,
+          orderId: 'order-1',
+        }),
+      ),
+    )
+
+    loginAs({ role: 'CLINICAL_STAFF', scope: 'RADIOLOGIST' })
+    renderApp('/cdss/tumour-triage')
+    const user = userEvent.setup()
+
+    const runBtn = await screen.findByRole('button', { name: 'Run CDSS-B on DICOM series' })
+    await user.click(runBtn)
+
+    expect((await screen.findAllByText('MENINGIOMA')).length).toBeGreaterThan(0)
+    expect(screen.getByText(/88\.50%/)).toBeInTheDocument()
+    expect(screen.getByText(/Slices evaluated: 5 \/ 24/)).toBeInTheDocument()
   })
 })
