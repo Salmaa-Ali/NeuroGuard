@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 data/
 models/*.pth
+!models/resnet50_brain_tumor.pth
 heatmaps/
 .env
 .env.example
