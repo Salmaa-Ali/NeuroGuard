@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 
@@ -86,26 +86,16 @@ function TriageResultCard({ result }: { result: TumourDemoResult }) {
 export function TumourTriagePage() {
   const [files, setFiles] = useState<File[]>([])
   const [selectedStudyId, setSelectedStudyId] = useState('')
-  const [selectedSeriesId, setSelectedSeriesId] = useState('')
+  const [selectedSeriesChoice, setSelectedSeriesChoice] = useState('')
 
   const studiesQuery = useDicomStudies()
   const studies = studiesQuery.data ?? []
 
-  useEffect(() => {
-    if (!selectedStudyId && studies.length > 0) {
-      setSelectedStudyId(studies[0].id)
-      setSelectedSeriesId(studies[0].series[0]?.id ?? '')
-    }
-  }, [studies, selectedStudyId])
-
   const activeStudy = studies.find((s) => s.id === selectedStudyId) ?? studies[0]
   const activeSeriesList = activeStudy?.series ?? []
-
-  useEffect(() => {
-    if (activeSeriesList.length > 0 && !activeSeriesList.some((s) => s.id === selectedSeriesId)) {
-      setSelectedSeriesId(activeSeriesList[0].id)
-    }
-  }, [activeSeriesList, selectedSeriesId])
+  const selectedSeriesId = activeSeriesList.some((series) => series.id === selectedSeriesChoice)
+    ? selectedSeriesChoice
+    : activeSeriesList[0]?.id ?? ''
 
   const seriesMutation = useMutation({
     mutationFn: (seriesId: string) => classifyDicomSeries(seriesId),
@@ -113,8 +103,9 @@ export function TumourTriagePage() {
 
   const uploadMutation = useMutation({
     mutationFn: async (selectedFiles: File[]) => {
-      if (selectedFiles.length === 1 && isImageFile(selectedFiles[0])) {
-        return classifyDemoImage(selectedFiles[0])
+      const onlyFile = selectedFiles.length === 1 ? selectedFiles[0] : undefined
+      if (onlyFile && isImageFile(onlyFile)) {
+        return classifyDemoImage(onlyFile)
       }
       return classifyDicomFiles(selectedFiles)
     },
@@ -169,9 +160,8 @@ export function TumourTriagePage() {
                   <select
                     value={activeStudy?.id ?? ''}
                     onChange={(e) => {
-                      const nextStudy = studies.find((s) => s.id === e.target.value)
                       setSelectedStudyId(e.target.value)
-                      setSelectedSeriesId(nextStudy?.series[0]?.id ?? '')
+                      setSelectedSeriesChoice('')
                       seriesMutation.reset()
                     }}
                     className="h-10 w-full rounded-md border bg-background px-3 text-sm"
@@ -190,7 +180,7 @@ export function TumourTriagePage() {
                   <select
                     value={selectedSeriesId}
                     onChange={(e) => {
-                      setSelectedSeriesId(e.target.value)
+                      setSelectedSeriesChoice(e.target.value)
                       seriesMutation.reset()
                     }}
                     className="h-10 w-full rounded-md border bg-background px-3 text-sm"

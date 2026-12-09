@@ -25,6 +25,8 @@ import {
 } from './windowLevel'
 
 type ActiveToolName = 'WindowLevel' | 'Pan' | 'Zoom' | 'StackScroll' | 'PlanarRotate'
+type AdvancedMode = 'mpr' | '3d'
+type ColourPreset = 'Grayscale' | 'Hot Iron' | 'Blue-Red'
 type ViewerAnnotation = { id: string; kind: 'point' | 'measurement' | 'roi' | 'arrow' | 'note'; x: number; y: number; x2?: number; y2?: number; text?: string }
 
 const TOOL_MAP: Record<ActiveToolName, string> = {
@@ -77,6 +79,12 @@ export function ViewerPage() {
   const [viewerError, setViewerError] = useState<string | null>(null)
   const [isReady, setIsReady] = useState(false)
   const [viewerMode, setViewerMode] = useState<'stack' | 'advanced'>('stack')
+  const [advancedMode, setAdvancedMode] = useState<AdvancedMode>('mpr')
+  const [volumeOpacity, setVolumeOpacity] = useState(0.8)
+  const [volumeThreshold, setVolumeThreshold] = useState(15)
+  const [volumeRotation, setVolumeRotation] = useState(0)
+  const [volumeColour, setVolumeColour] = useState<ColourPreset>('Grayscale')
+  const [advancedResetToken, setAdvancedResetToken] = useState(0)
   const [enhancementFilter, setEnhancementFilter] = useState<'gaussian' | 'median' | 'unsharp'>('gaussian')
   const [enhancementStrength, setEnhancementStrength] = useState(0.5)
   const [enhancedImageUrl, setEnhancedImageUrl] = useState<string | null>(null)
@@ -88,21 +96,28 @@ export function ViewerPage() {
   const [triageError, setTriageError] = useState<string | null>(null)
   const [triageResult, setTriageResult] = useState<TumourDemoResult | null>(null)
   const [annotationMode, setAnnotationMode] = useState<'off' | 'length' | 'roi' | 'arrow' | 'note'>('off')
-  const [annotations, setAnnotations] = useState<ViewerAnnotation[]>([])
+  const annotationKey = `neuroguard:dicom-annotations:${studyQuery.data?.patientId ?? studyUid}:${selectedSeriesId}`
+  const [annotationsByKey, setAnnotationsByKey] = useState<Record<string, ViewerAnnotation[]>>(() => {
+    try { return JSON.parse(localStorage.getItem('neuroguard:dicom-annotations:v1') ?? '{}') as Record<string, ViewerAnnotation[]> }
+    catch { return {} }
+  })
+  const annotations = annotationsByKey[annotationKey] ?? []
   const [annotationStart, setAnnotationStart] = useState<{x:number;y:number}|null>(null)
   const [compareEnabled, setCompareEnabled] = useState(false)
   const [compareSeriesId, setCompareSeriesId] = useState('')
   const sliceIndexRef = useRef(sliceIndex)
   sliceIndexRef.current = sliceIndex
 
-  const annotationKey = `neuroguard:dicom-annotations:${studyQuery.data?.patientId ?? studyUid}:${selectedSeriesId}`
   useEffect(() => {
-    try { setAnnotations(JSON.parse(localStorage.getItem(annotationKey) ?? '[]') as ViewerAnnotation[]) }
-    catch { setAnnotations([]) }
-  }, [annotationKey])
-  useEffect(() => {
-    localStorage.setItem(annotationKey, JSON.stringify(annotations))
-  }, [annotationKey, annotations])
+    try { localStorage.setItem('neuroguard:dicom-annotations:v1', JSON.stringify(annotationsByKey)) }
+    catch { /* Storage may be unavailable in private browsing; annotations still work for this session. */ }
+  }, [annotationsByKey])
+  function updateAnnotations(update: ViewerAnnotation[] | ((items: ViewerAnnotation[]) => ViewerAnnotation[])) {
+    setAnnotationsByKey((current) => ({
+      ...current,
+      [annotationKey]: typeof update === 'function' ? update(current[annotationKey] ?? []) : update,
+    }))
+  }
   const compareSeries = studyQuery.data?.series.find((series) => series.id === compareSeriesId)
   const compareInstancesQuery = useSeriesInstances(compareEnabled ? compareSeriesId : '')
   const compareImageIds = useMemo(() => (compareInstancesQuery.data ?? []).map((instance) => `wadouri:${API_BASE_URL}/api/dicom/instances/${instance.id}/file`), [compareInstancesQuery.data])
@@ -116,13 +131,13 @@ export function ViewerPage() {
     if (annotationMode === 'length' || annotationMode === 'arrow' || annotationMode === 'roi') {
       if (!annotationStart) { setAnnotationStart(point); return }
       const id = crypto.randomUUID()
-      setAnnotations((items) => [...items, { id, kind: annotationMode === 'length' ? 'measurement' : annotationMode, ...annotationStart, x2: point.x, y2: point.y }])
+      updateAnnotations((items) => [...items, { id, kind: annotationMode === 'length' ? 'measurement' : annotationMode, ...annotationStart, x2: point.x, y2: point.y }])
       setAnnotationStart(null)
       return
     }
     const text = annotationMode === 'note' ? window.prompt('Annotation note') : undefined
     if (annotationMode !== 'note' || text?.trim()) {
-    setAnnotations((items) => [...items, { id: crypto.randomUUID(), kind: 'note', ...point, text: text?.trim() }])
+    updateAnnotations((items) => [...items, { id: crypto.randomUUID(), kind: 'note', ...point, text: text?.trim() }])
     }
   }
 
@@ -536,9 +551,12 @@ export function ViewerPage() {
         </div>
       </div>
 
+      <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row-reverse">
+      <aside className="flex max-h-[42vh] w-full shrink-0 flex-col gap-3 overflow-y-auto rounded-lg border bg-card p-3 text-xs lg:max-h-none lg:w-72" aria-label="Viewer controls">
+        <h2 className="text-sm font-semibold">Viewer controls</h2>
       {/* Interactive Viewer & W/L Toolbar (slice viewer only; the advanced panel has its own controls) */}
-      <div className={`flex flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs ${viewerMode === 'advanced' ? 'hidden' : ''}`}>
-        <div className="flex items-center gap-1 border-r pr-2">
+      <div className={`flex flex-col items-stretch gap-3 ${viewerMode === 'advanced' ? 'hidden' : ''}`}>
+        <div className="flex flex-wrap items-center gap-1">
           {(
             [
               ['WindowLevel', 'W/L Drag'],
@@ -563,7 +581,7 @@ export function ViewerPage() {
           ))}
         </div>
 
-        <div className="flex items-center gap-1 border-r pr-2">
+        <div className="flex flex-wrap items-center gap-1 border-t pt-2">
           <button
             type="button"
             onClick={handleRotate90}
@@ -608,7 +626,7 @@ export function ViewerPage() {
         </div>
 
         {/* Window & Level Controls */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 border-t pt-2">
           <select
             aria-label="Window/Level preset"
             value={selectedPreset}
@@ -631,50 +649,52 @@ export function ViewerPage() {
             Auto W/L (1st–99th %)
           </button>
 
-          <label className="flex items-center gap-1">
-            <span className="text-muted-foreground">W:</span>
-            <input
-              type="number"
-              aria-label="Window width"
-              value={windowWidth}
-              min={1}
-              onChange={(e) => {
-                // Ignore the empty/partial value while typing instead of forcing it to 1.
-                const next = Number(e.target.value)
-                if (e.target.value === '' || !Number.isFinite(next)) return
-                setSelectedPreset('')
-                applyWindowLevel(next, windowCenter)
-              }}
-              className="h-7 w-16 rounded border bg-background px-1.5 text-xs"
-            />
-          </label>
+          <div className="flex basis-full items-center gap-2">
+            <label className="flex items-center gap-1">
+              <span className="text-muted-foreground">W:</span>
+              <input
+                type="number"
+                aria-label="Window width"
+                value={windowWidth}
+                min={1}
+                onChange={(e) => {
+                  // Ignore the empty/partial value while typing instead of forcing it to 1.
+                  const next = Number(e.target.value)
+                  if (e.target.value === '' || !Number.isFinite(next)) return
+                  setSelectedPreset('')
+                  applyWindowLevel(next, windowCenter)
+                }}
+                className="h-7 w-16 rounded border bg-background px-1.5 text-xs"
+              />
+            </label>
 
-          <label className="flex items-center gap-1">
-            <span className="text-muted-foreground">L:</span>
-            <input
-              type="number"
-              aria-label="Window level"
-              value={windowCenter}
-              onChange={(e) => {
-                const next = Number(e.target.value)
-                if (e.target.value === '' || e.target.value === '-' || !Number.isFinite(next)) return
-                setSelectedPreset('')
-                applyWindowLevel(windowWidth, next)
-              }}
-              className="h-7 w-16 rounded border bg-background px-1.5 text-xs"
-            />
-          </label>
+            <label className="flex items-center gap-1">
+              <span className="text-muted-foreground">L:</span>
+              <input
+                type="number"
+                aria-label="Window level"
+                value={windowCenter}
+                onChange={(e) => {
+                  const next = Number(e.target.value)
+                  if (e.target.value === '' || e.target.value === '-' || !Number.isFinite(next)) return
+                  setSelectedPreset('')
+                  applyWindowLevel(windowWidth, next)
+                }}
+                className="h-7 w-16 rounded border bg-background px-1.5 text-xs"
+              />
+            </label>
+          </div>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs">
+      <div className="flex flex-col items-stretch gap-3 border-t pt-3 text-xs">
         <div className="flex rounded border p-0.5">
           <button type="button" onClick={() => setViewerMode('stack')} className={`rounded px-2 py-1 ${viewerMode === 'stack' ? 'bg-primary text-primary-foreground' : ''}`}>Slice Viewer</button>
           <button type="button" onClick={() => setViewerMode('advanced')} className={`rounded px-2 py-1 ${viewerMode === 'advanced' ? 'bg-primary text-primary-foreground' : ''}`}>Advanced (MPR / 3D)</button>
         </div>
 
         {viewerMode === 'stack' && (<>
-        <button type="button" onClick={() => setCompareEnabled((value) => !value)} className={`rounded border px-2.5 py-1.5 font-medium ${compareEnabled ? 'bg-primary text-primary-foreground' : ''}`}>Compare study</button>
+        <button type="button" onClick={() => setCompareEnabled((value) => !value)} className={`rounded border px-2.5 py-1.5 text-left font-medium ${compareEnabled ? 'bg-primary text-primary-foreground' : ''}`}>{compareEnabled ? 'Turn comparison off' : 'Compare series'}</button>
         {compareEnabled && studyQuery.data && <>
           <select aria-label="Comparison series" value={compareSeriesId} onChange={(event) => setCompareSeriesId(event.target.value)} className="h-8 rounded border bg-background px-2">
             <option value="">Choose comparison series</option>
@@ -682,11 +702,15 @@ export function ViewerPage() {
           </select>
           <span className="text-muted-foreground">Slices follow the main viewer.</span>
         </>}
-        <span className="mx-1 h-5 border-l" />
+        <div className="flex flex-col gap-2 border-t pt-3">
+        <h3 className="font-semibold">Annotations</h3>
         <select aria-label="Annotation tool" value={annotationMode} onChange={(event) => { setAnnotationMode(event.target.value as typeof annotationMode); setAnnotationStart(null) }} className="h-8 rounded border bg-background px-2">
-          <option value="off">Annotations off</option><option value="length">Length (2 clicks)</option><option value="roi">ROI point</option><option value="arrow">Arrow (2 clicks)</option><option value="note">Text note</option>
+          <option value="off">Annotations off</option><option value="length">Length (2 clicks)</option><option value="roi">ROI (2 clicks)</option><option value="arrow">Arrow (2 clicks)</option><option value="note">Text note</option>
         </select>
-        {annotations.length > 0 && <><span className="text-muted-foreground">{annotations.length} saved for this patient</span><button type="button" onClick={() => setAnnotations([])} className="rounded border px-2 py-1">Clear annotations</button></>}
+        {annotations.length > 0 && <><span className="text-muted-foreground">{annotations.length} saved for this patient</span><button type="button" onClick={() => updateAnnotations([])} className="rounded border px-2 py-1">Clear annotations</button></>}
+        </div>
+        <div className="flex flex-col gap-2 border-t pt-3">
+        <h3 className="font-semibold">Image enhancement</h3>
         <select aria-label="Enhancement filter" value={enhancementFilter} onChange={(event) => setEnhancementFilter(event.target.value as 'gaussian' | 'median' | 'unsharp')} className="h-8 rounded border bg-background px-2">
           <option value="gaussian">Gaussian smoothing</option>
           <option value="median">Median filtering</option>
@@ -718,8 +742,28 @@ export function ViewerPage() {
             {triageBusy ? 'Running CDSS-B...' : 'Run CDSS-B on slice'}
           </button>
         )}
+        </div>
         </>)}
+        {viewerMode === 'advanced' && <div className="flex flex-col gap-2 border-t pt-3">
+          <h3 className="font-semibold">MPR / 3D controls</h3>
+          <div className="flex rounded border p-0.5">
+            <button type="button" onClick={() => setAdvancedMode('mpr')} className={`flex-1 rounded px-2 py-1 ${advancedMode === 'mpr' ? 'bg-primary text-primary-foreground' : ''}`}>MPR</button>
+            <button type="button" onClick={() => setAdvancedMode('3d')} className={`flex-1 rounded px-2 py-1 ${advancedMode === '3d' ? 'bg-primary text-primary-foreground' : ''}`}>3D Volume</button>
+          </div>
+          {advancedMode === '3d' && <>
+            <label className="flex flex-col gap-1">Colour preset
+              <select value={volumeColour} onChange={(event) => setVolumeColour(event.target.value as ColourPreset)} className="h-8 rounded border bg-background px-2"><option>Grayscale</option><option>Hot Iron</option><option>Blue-Red</option></select>
+            </label>
+            <label className="flex flex-col gap-1">Opacity: {volumeOpacity.toFixed(2)}<input aria-label="3D opacity" type="range" min={0.05} max={1} step={0.05} value={volumeOpacity} onChange={(event) => setVolumeOpacity(Number(event.target.value))} /></label>
+            <label className="flex flex-col gap-1">Threshold: {volumeThreshold}%<input aria-label="3D threshold" type="range" min={0} max={90} step={1} value={volumeThreshold} onChange={(event) => setVolumeThreshold(Number(event.target.value))} /></label>
+            <label className="flex flex-col gap-1">Rotation: {volumeRotation}°<input aria-label="3D rotation" type="range" min={0} max={360} step={1} value={volumeRotation} onChange={(event) => setVolumeRotation(Number(event.target.value))} /></label>
+          </>}
+          <button type="button" onClick={() => { setVolumeOpacity(0.8); setVolumeThreshold(15); setVolumeRotation(0); setVolumeColour('Grayscale'); setAdvancedResetToken((token) => token + 1) }} className="rounded border px-2 py-1.5">Reset advanced view</button>
+        </div>}
       </div>
+
+      </aside>
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
 
       {triageError && <div role="alert" className="rounded border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">{triageError}</div>}
 
@@ -775,6 +819,10 @@ export function ViewerPage() {
           </div>
         )}
 
+        {viewerMode === 'stack' && compareEnabled && <span className="pointer-events-none absolute left-3 top-3 z-10 rounded bg-slate-800/90 px-2 py-1 text-xs text-white">
+          {selectedSeries?.sequenceType ?? 'Main'} · {selectedSeries?.seriesDescription || `Series #${selectedSeries?.seriesNumber ?? '—'}`} · slice {sliceIndex + 1}/{imageIds.length}
+        </span>}
+
         {viewerMode === 'stack' && annotationMode !== 'off' && !enhancedImageUrl && <div className="absolute inset-0" onClick={placeAnnotation} style={{ cursor: 'crosshair' }} />}
         {viewerMode === 'stack' && annotations.length > 0 && <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="Saved annotations">
           {annotations.map((item) => {
@@ -788,12 +836,20 @@ export function ViewerPage() {
         {compareEnabled && viewerMode === 'stack' && <div className="absolute inset-y-0 right-0 w-1/2 border-l border-slate-600 bg-black" aria-label="Comparison image pane">
           <div ref={compareViewportRef} className="h-full w-full" onContextMenu={(event) => event.preventDefault()} />
           {compareImageIds.length === 0 && <div className="absolute inset-0 flex items-center justify-center text-xs text-slate-300">{compareInstancesQuery.isLoading ? 'Loading comparison…' : compareSeriesId ? 'No images found in this series' : 'Choose another series to compare'}</div>}
-          <span className="pointer-events-none absolute left-3 top-3 rounded bg-slate-800/90 px-2 py-1 text-xs text-white">{compareSeries?.sequenceType ?? 'Comparison'} · slice {compareImageIds.length ? comparisonSliceIndex + 1 : 0}/{compareImageIds.length}</span>
+          <span className="pointer-events-none absolute left-3 top-3 rounded bg-slate-800/90 px-2 py-1 text-xs text-white">{compareSeries?.sequenceType ?? 'Comparison'} · {compareSeries?.seriesDescription || `Series #${compareSeries?.seriesNumber ?? '—'}`} · slice {compareImageIds.length ? comparisonSliceIndex + 1 : 0}/{compareImageIds.length}</span>
         </div>}
 
         {viewerMode === 'advanced' && (
           <div className="absolute inset-0 overflow-auto bg-black p-2">
-            <AdvancedViewerPanel imageIds={imageIds} />
+            <AdvancedViewerPanel
+              imageIds={imageIds}
+              mode={advancedMode}
+              opacity={volumeOpacity}
+              threshold={volumeThreshold}
+              rotation={volumeRotation}
+              colourPreset={volumeColour}
+              resetToken={advancedResetToken}
+            />
           </div>
         )}
       </div>
@@ -832,6 +888,8 @@ export function ViewerPage() {
           </span>
         </div>
       )}
+      </main>
+      </div>
     </div>
   )
 }

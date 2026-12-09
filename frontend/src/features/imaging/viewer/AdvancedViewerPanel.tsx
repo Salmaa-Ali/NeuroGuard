@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+﻿import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Enums,
   RenderingEngine,
@@ -23,6 +23,12 @@ import { computeAutoWindowLevel } from './windowLevel'
 
 interface AdvancedViewerPanelProps {
   imageIds: string[]
+  mode: AdvancedMode
+  opacity: number
+  threshold: number
+  rotation: number
+  colourPreset: ColourPreset
+  resetToken: number
 }
 
 type AdvancedMode = 'mpr' | '3d'
@@ -32,13 +38,6 @@ type Point3 = [number, number, number]
 const MPR_VIEWPORT_IDS = ['ng-axial', 'ng-sagittal', 'ng-coronal'] as const
 const VOLUME_3D_VIEWPORT_ID = 'ng-volume-3d'
 const MIN_SLICES_FOR_VOLUME = 3
-
-const DEFAULTS = {
-  opacity: 0.8,
-  threshold: 15,
-  rotation: 0,
-  colour: 'Grayscale' as ColourPreset,
-}
 
 /** The parts of vtk.js' volume property this panel changes (typed locally to avoid a vtk.js type import). */
 interface OpacityFunction {
@@ -109,15 +108,10 @@ function rotateAroundAxis(v: Point3, axis: Point3, degrees: number): Point3 {
   ]
 }
 
-export function AdvancedViewerPanel({ imageIds }: AdvancedViewerPanelProps) {
-  const [mode, setMode] = useState<AdvancedMode>('mpr')
+export function AdvancedViewerPanel({ imageIds, mode, opacity, threshold, rotation, colourPreset, resetToken }: AdvancedViewerPanelProps) {
   const [error, setError] = useState<string | null>(null)
   const [loadingText, setLoadingText] = useState<string | null>(null)
   const [readyToken, setReadyToken] = useState(0)
-  const [opacity, setOpacity] = useState(DEFAULTS.opacity)
-  const [threshold, setThreshold] = useState(DEFAULTS.threshold)
-  const [rotation, setRotation] = useState(DEFAULTS.rotation)
-  const [colourPreset, setColourPreset] = useState<ColourPreset>(DEFAULTS.colour)
 
   const engineRef = useRef<RenderingEngine | null>(null)
   const rangeRef = useRef<IntensityRange | null>(null)
@@ -167,19 +161,19 @@ export function AdvancedViewerPanel({ imageIds }: AdvancedViewerPanelProps) {
     async function setup() {
       try {
         setError(null)
-        setLoadingText('Preparing viewer…')
+        setLoadingText('Preparing viewerâ€¦')
         await ensureCornerstoneInitialized()
         if (cancelled) return
 
         // 1. Load every slice first. With wadouri the DICOM metadata (position, orientation,
         //    spacing) only exists once a file is loaded, and the volume loader needs it.
         let loaded = 0
-        setLoadingText(`Loading slices 0 / ${imageIds.length}…`)
+        setLoadingText(`Loading slices 0 / ${imageIds.length}â€¦`)
         const images = await Promise.all(
           imageIds.map((imageId) =>
             imageLoader.loadAndCacheImage(imageId).then((image) => {
               loaded += 1
-              if (!cancelled) setLoadingText(`Loading slices ${loaded} / ${imageIds.length}…`)
+              if (!cancelled) setLoadingText(`Loading slices ${loaded} / ${imageIds.length}â€¦`)
               return image
             }),
           ),
@@ -200,7 +194,7 @@ export function AdvancedViewerPanel({ imageIds }: AdvancedViewerPanelProps) {
         }
         rangeRef.current = { min, max }
 
-        // Automatic contrast for the MPR panels from the middle slice (1st–99th percentile).
+        // Automatic contrast for the MPR panels from the middle slice (1stâ€“99th percentile).
         const middle = images[Math.floor(images.length / 2)]
         const middlePixels = middle?.getPixelData?.()
         const autoVoi = middlePixels
@@ -213,7 +207,7 @@ export function AdvancedViewerPanel({ imageIds }: AdvancedViewerPanelProps) {
 
         // 2. Create the volume AND load it. createAndCacheVolume only allocates an empty
         //    volume; without load() the voxels stay zero and every view renders black.
-        setLoadingText('Building volume…')
+        setLoadingText('Building volumeâ€¦')
         const volume = await volumeLoader.createAndCacheVolume(volumeId, { imageIds })
         if (cancelled) {
           teardown()
@@ -411,12 +405,7 @@ export function AdvancedViewerPanel({ imageIds }: AdvancedViewerPanelProps) {
     viewport.render()
   }, [mode, readyToken, rotation])
 
-  function resetAdvancedView() {
-    setOpacity(DEFAULTS.opacity)
-    setThreshold(DEFAULTS.threshold)
-    setColourPreset(DEFAULTS.colour)
-    setRotation(DEFAULTS.rotation)
-
+  const resetAdvancedView = useCallback(() => {
     const engine = engineRef.current
     if (!engine) return
     if (mode === '3d') {
@@ -440,44 +429,18 @@ export function AdvancedViewerPanel({ imageIds }: AdvancedViewerPanelProps) {
         viewport?.render()
       }
     }
-  }
+  }, [mode])
+
+  useEffect(() => {
+    if (resetToken > 0) resetAdvancedView()
+  }, [resetToken, resetAdvancedView])
 
   return (
     <div ref={containerRef} className="flex h-full min-h-[420px] flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-3 rounded-md border bg-card p-2 text-xs">
-        <div className="flex rounded border p-0.5">
-          <button type="button" onClick={() => setMode('mpr')} className={`rounded px-2 py-1 ${mode === 'mpr' ? 'bg-primary text-primary-foreground' : ''}`}>MPR</button>
-          <button type="button" onClick={() => setMode('3d')} className={`rounded px-2 py-1 ${mode === '3d' ? 'bg-primary text-primary-foreground' : ''}`}>3D Volume</button>
-        </div>
-
-        {mode === '3d' && (
-          <>
-            <label className="flex items-center gap-1">Colour
-              <select value={colourPreset} onChange={(event) => setColourPreset(event.target.value as ColourPreset)} className="h-7 rounded border bg-background px-2">
-                <option>Grayscale</option>
-                <option>Hot Iron</option>
-                <option>Blue-Red</option>
-              </select>
-            </label>
-            <label className="flex items-center gap-1">Opacity {opacity.toFixed(2)}
-              <input type="range" min={0.05} max={1} step={0.05} value={opacity} onChange={(event) => setOpacity(Number(event.target.value))} />
-            </label>
-            <label className="flex items-center gap-1">Threshold {threshold}%
-              <input type="range" min={0} max={90} step={1} value={threshold} onChange={(event) => setThreshold(Number(event.target.value))} />
-            </label>
-            <label className="flex items-center gap-1">Rotation {rotation}°
-              <input type="range" min={0} max={360} step={1} value={rotation} onChange={(event) => setRotation(Number(event.target.value))} />
-            </label>
-          </>
-        )}
-
-        <button type="button" onClick={resetAdvancedView} className="ml-auto rounded border px-2 py-1">Reset advanced view</button>
-      </div>
-
       <p className="text-[11px] text-muted-foreground">
         {mode === 'mpr'
-          ? 'Left-drag: crosshairs (moves all three planes) · Wheel: scroll slices · Right-drag: zoom · Middle-drag: pan'
-          : 'Left-drag: rotate · Right-drag: zoom · Middle-drag: pan · Raise Threshold to hide background noise'}
+          ? 'Left-drag: crosshairs (moves all three planes) Â· Wheel: scroll slices Â· Right-drag: zoom Â· Middle-drag: pan'
+          : 'Left-drag: rotate Â· Right-drag: zoom Â· Middle-drag: pan Â· Raise Threshold to hide background noise'}
       </p>
 
       {error && <div role="alert" className="rounded border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">{error}</div>}

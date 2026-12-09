@@ -52,9 +52,9 @@ function parseHl7Summary(msg: Hl7Message): {
       patientNumber = fields[3]?.split('^')[0] || null
       const nameParts = (fields[5] || '').split('^').filter(Boolean)
       if (nameParts.length >= 2) {
-        patientName = `${nameParts[1]} ${nameParts[0]}`
+        patientName = `${nameParts[1] ?? ''} ${nameParts[0] ?? ''}`.trim()
       } else if (nameParts.length === 1) {
-        patientName = nameParts[0]
+        patientName = nameParts[0] ?? null
       }
     } else if (fields[0] === 'AIP') {
       const staffParts = (fields[3] || '').split('^').filter(Boolean)
