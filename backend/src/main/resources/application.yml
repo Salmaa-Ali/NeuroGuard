@@ -66,3 +66,9 @@ neuroguard:
     base-url: ${ML_BASE_URL:http://127.0.0.1:8001}
   dicom:
     storage-dir: ${DICOM_STORAGE_DIR:./data/dicom}
+  hl7:
+    emr-mllp-host: ${EMR_MLLP_HOST:127.0.0.1}
+    emr-mllp-port: ${EMR_MLLP_PORT:2575}
+    emr-api-base-url: ${EMR_API_BASE_URL:http://127.0.0.1:8002}
+    connect-timeout-ms: ${HL7_CONNECT_TIMEOUT_MS:5000}
+    max-retries: ${HL7_MAX_RETRIES:3}

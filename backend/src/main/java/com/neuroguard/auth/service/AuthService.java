@@ -18,6 +18,8 @@ import com.neuroguard.security.Role;
 import com.neuroguard.security.UserType;
 import com.neuroguard.staff.entity.Staff;
 import com.neuroguard.staff.repository.StaffRepository;
+import com.neuroguard.hl7.event.PatientRegisteredEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -33,16 +35,19 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AuditService auditService;
+    private final ApplicationEventPublisher eventPublisher;
     /** Checked when the email is unknown, so response time does not reveal whether an account exists. */
     private final String dummyHash;
 
     public AuthService(StaffRepository staffRepository, PatientRepository patientRepository,
-                       PasswordEncoder passwordEncoder, JwtService jwtService, AuditService auditService) {
+                       PasswordEncoder passwordEncoder, JwtService jwtService, AuditService auditService
+                       , ApplicationEventPublisher eventPublisher) {
         this.staffRepository = staffRepository;
         this.patientRepository = patientRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.auditService = auditService;
+        this.eventPublisher = eventPublisher;
         this.dummyHash = passwordEncoder.encode("neuroguard-timing-equaliser");
     }
 
@@ -131,6 +136,8 @@ public class AuthService {
 
         auditService.recordIndependent(ActorType.PATIENT, patient.getId(), AuditAction.PATIENT_REGISTERED,
                 "PATIENT", patient.getId());
+
+        eventPublisher.publishEvent(new PatientRegisteredEvent(patient.getId()));
 
         JwtService.IssuedToken token = jwtService.issue(UserType.PATIENT, patient.getId(), Role.PATIENT, null);
         return LoginResponse.bearer(token.value(), token.expiresInSeconds(), UserType.PATIENT, Role.PATIENT, null);

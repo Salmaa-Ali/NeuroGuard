@@ -64,6 +64,9 @@ export const ACCESS = {
   patientRecord: {
     scopes: ['NEUROLOGIST', 'RADIOLOGIST', 'MRI_TECHNOLOGIST', 'BILLING_CLERK'],
   },
+  /**hl7 messages & EMR records */
+  hl7Messages: { roles: ['ADMIN'] },
+  emrRecords: { scopes: ['NEUROLOGIST', 'RADIOLOGIST'] },
 } as const satisfies Record<string, Access>
 
 export interface NavItem {
@@ -91,6 +94,8 @@ export const AREAS: NavItem[] = [
   { label: 'Invoices', to: '/invoices', access: ACCESS.invoices },
   { label: 'Payments', to: '/payments', access: ACCESS.payments },
   { label: 'My invoices', to: '/my/invoices', access: ACCESS.patient },
+  { label: 'HL7 messages', to: '/hl7-messages', access: ACCESS.hl7Messages },
+  { label: 'EMR records', to: '/emr-records', access: ACCESS.emrRecords },
 ]
 
 export function getAreas(user: AccessSubject | null): NavItem[] {
