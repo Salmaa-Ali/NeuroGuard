@@ -109,9 +109,19 @@ class RadiologyReportTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].status").value("SIGNED"));
 
-        // Verify ORU^R01 HL7 message was logged
-        var oruPage = hl7MessageRepository.findFiltered(null, Hl7MessageType.ORU_R01, PageRequest.of(0, 10));
-        assertEquals(1, oruPage.getTotalElements());
+        // Verify ORU^R01 HL7 message was logged asynchronously after commit
+        long oruCount = 0;
+        long deadline = System.currentTimeMillis() + 5_000;
+        while (System.currentTimeMillis() < deadline) {
+            oruCount = hl7MessageRepository
+                    .findFiltered(null, Hl7MessageType.ORU_R01, PageRequest.of(0, 10))
+                    .getTotalElements();
+            if (oruCount >= 1) {
+                break;
+            }
+            Thread.sleep(100);
+        }
+        assertEquals(1, oruCount);
     }
 
     @Test
