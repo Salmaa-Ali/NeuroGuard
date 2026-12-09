@@ -4,6 +4,7 @@ import tempfile
 
 import numpy as np
 import pydicom
+import SimpleITK as sitk
 from pydicom.errors import InvalidDicomError
 
 
@@ -96,3 +97,41 @@ def process_dicom_files(files):
         "image_shape": list(normalized.shape),
         "normalized_images": normalized,
     }
+
+
+def enhance_dicom_bytes(dicom_bytes: bytes, filter_name: str, strength: float) -> bytes:
+    """Apply a transient SimpleITK filter to one DICOM instance."""
+    if not dicom_bytes:
+        raise ValueError("DICOM file is empty.")
+
+    normalized_strength = min(1.0, max(0.0, float(strength)))
+
+    with tempfile.TemporaryDirectory() as temp_dir:
+        dicom_path = Path(temp_dir) / "source.dcm"
+        png_path = Path(temp_dir) / "enhanced.png"
+        dicom_path.write_bytes(dicom_bytes)
+
+        try:
+            image = sitk.ReadImage(str(dicom_path))
+        except Exception as error:
+            raise ValueError("Unreadable DICOM file") from error
+
+        if filter_name == "gaussian":
+            sigma = 0.25 + normalized_strength * 2.75
+            enhanced = sitk.SmoothingRecursiveGaussian(image, sigma)
+        elif filter_name == "median":
+            radius = max(1, round(1 + normalized_strength * 3))
+            enhanced = sitk.Median(image, [radius, radius])
+        elif filter_name == "unsharp":
+            sigma = 0.35 + normalized_strength * 1.65
+            blurred = sitk.SmoothingRecursiveGaussian(image, sigma)
+            detail = sitk.Subtract(image, blurred)
+            alpha = 0.25 + normalized_strength * 2.25
+            enhanced = sitk.Add(image, sitk.Cast(sitk.Multiply(detail, alpha), image.GetPixelID()))
+        else:
+            raise ValueError("Unsupported enhancement filter.")
+
+        enhanced = sitk.RescaleIntensity(enhanced, 0, 255)
+        enhanced = sitk.Cast(enhanced, sitk.sitkUInt8)
+        sitk.WriteImage(enhanced, str(png_path))
+        return png_path.read_bytes()

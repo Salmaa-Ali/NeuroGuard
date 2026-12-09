@@ -11,7 +11,7 @@ public interface DicomInstanceRepository extends JpaRepository<DicomInstance, UU
 
     Optional<DicomInstance> findBySopInstanceUid(String sopInstanceUid);
 
-    List<DicomInstance> findBySeriesIdOrderByInstanceNumberAscSliceLocationAscCreatedAtAsc(UUID seriesId);
+    List<DicomInstance> findBySeriesIdOrderBySliceLocationAscInstanceNumberAscCreatedAtAsc(UUID seriesId);
 
     int countBySeriesId(UUID seriesId);
 }

@@ -114,6 +114,22 @@ export async function fetchDicomStudyByUid(studyUid: string): Promise<DicomStudy
   return response.data
 }
 
+export async function enhanceDicomInstance(
+  instanceId: string,
+  filter: 'gaussian' | 'median' | 'unsharp',
+  strength: number,
+): Promise<Blob> {
+  const response = await api.post(
+    `/api/dicom/instances/${encodeURIComponent(instanceId)}/enhance`,
+    null,
+    {
+      params: { filter, strength },
+      responseType: 'blob',
+    },
+  )
+  return response.data
+}
+
 export async function fetchSeriesInstances(seriesId: string): Promise<DicomInstanceRecord[]> {
   const response = await api.get<DicomInstanceRecord[]>(`/api/dicom/series/${encodeURIComponent(seriesId)}/instances`)
   return response.data

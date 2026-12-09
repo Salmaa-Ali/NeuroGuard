@@ -4,6 +4,7 @@ import com.neuroguard.imaging.dto.DicomInstanceResponse;
 import com.neuroguard.imaging.dto.DicomStudyResponse;
 import com.neuroguard.imaging.dto.DicomUploadResponse;
 import com.neuroguard.imaging.dto.ReconcileStudyRequest;
+import com.neuroguard.cdss.client.CdssMlClient;
 import com.neuroguard.imaging.service.DicomIngestionService;
 import com.neuroguard.imaging.service.DicomStudyService;
 import com.neuroguard.security.Authz;
@@ -22,6 +23,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.List;
 import java.util.UUID;
 
@@ -33,10 +36,12 @@ public class DicomController {
 
     private final DicomIngestionService ingestionService;
     private final DicomStudyService studyService;
+    private final CdssMlClient mlClient;
 
-    public DicomController(DicomIngestionService ingestionService, DicomStudyService studyService) {
+    public DicomController(DicomIngestionService ingestionService, DicomStudyService studyService, CdssMlClient mlClient) {
         this.ingestionService = ingestionService;
         this.studyService = studyService;
+        this.mlClient = mlClient;
     }
 
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -83,6 +88,28 @@ public class DicomController {
                 .contentType(APPLICATION_DICOM)
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + instanceId + ".dcm\"")
                 .body(resource);
+    }
+
+    @PostMapping("/instances/{instanceId}/enhance")
+    @PreAuthorize(Authz.DICOM_READ)
+    public ResponseEntity<byte[]> enhanceInstance(
+            @PathVariable UUID instanceId,
+            @RequestParam(defaultValue = "gaussian") String filter,
+            @RequestParam(defaultValue = "0.5") double strength
+    ) throws IOException {
+        Resource resource = studyService.loadInstanceResource(instanceId);
+        try (InputStream input = resource.getInputStream()) {
+            byte[] png = mlClient.enhanceDicom(
+                input.readAllBytes(),
+                instanceId + ".dcm",
+                filter,
+                strength
+            );
+            return ResponseEntity.ok()
+                .contentType(MediaType.IMAGE_PNG)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + instanceId + "-" + filter + ".png\"")
+                .body(png);
+        }
     }
 
     @GetMapping("/reconciliation")

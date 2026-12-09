@@ -28,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -122,10 +123,42 @@ public class DicomStudyService {
         DicomSeries series = seriesRepo.findById(seriesId)
                 .orElseThrow(() -> new ResourceNotFoundException("DICOM series", seriesId));
         requireReadableStudy(Optional.of(series.getStudy()), "DICOM study", series.getStudy().getId());
-        return instances.findBySeriesIdOrderByInstanceNumberAscSliceLocationAscCreatedAtAsc(seriesId)
+        return instances.findBySeriesIdOrderBySliceLocationAscInstanceNumberAscCreatedAtAsc(seriesId)
                 .stream()
+                .sorted(this::compareSpatialInstances)
                 .map(DicomInstanceResponse::from)
                 .toList();
+    }
+
+    private int compareSpatialInstances(DicomInstance left, DicomInstance right) {
+        if (left.getSliceLocation() != null && right.getSliceLocation() != null) {
+            return Double.compare(left.getSliceLocation(), right.getSliceLocation());
+        }
+
+        Double leftPosition = parsePositionAlongAxis(left.getImagePositionPatient());
+        Double rightPosition = parsePositionAlongAxis(right.getImagePositionPatient());
+        if (leftPosition != null && rightPosition != null) {
+            return Double.compare(leftPosition, rightPosition);
+        }
+
+        return Comparator
+            .comparing(DicomInstance::getInstanceNumber, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(DicomInstance::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
+            .compare(left, right);
+    }
+
+    private Double parsePositionAlongAxis(String position) {
+        if (position == null || position.isBlank()) return null;
+        String[] values = position.split("\\\\");
+        if (values.length < 3) return null;
+        try {
+            double x = Double.parseDouble(values[0].trim());
+            double y = Double.parseDouble(values[1].trim());
+            double z = Double.parseDouble(values[2].trim());
+            return x + y + z;
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 
     @Transactional(readOnly = true)

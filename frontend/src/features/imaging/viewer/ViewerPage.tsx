@@ -11,7 +11,8 @@ import {
   ZoomTool,
 } from '@cornerstonejs/tools'
 import { API_BASE_URL } from '@/api/client'
-import { useDicomStudyByUid, useSeriesInstances } from '../api'
+import { enhanceDicomInstance, useDicomStudyByUid, useSeriesInstances } from '../api'
+import { AdvancedViewerPanel } from './AdvancedViewerPanel'
 import { ensureCornerstoneInitialized } from './cornerstoneInit'
 import {
   computeAutoWindowLevel,
@@ -28,6 +29,16 @@ const TOOL_MAP: Record<ActiveToolName, string> = {
   Zoom: ZoomTool.toolName,
   StackScroll: StackScrollTool.toolName,
   PlanarRotate: PlanarRotateTool.toolName,
+}
+
+/**
+ * Mouse buttons a tool keeps even when it is not the left-click tool, so the wheel always scrolls,
+ * middle-drag always pans and right-drag always zooms.
+ */
+const DEFAULT_BINDINGS: Partial<Record<ActiveToolName, csToolsEnums.MouseBindings>> = {
+  StackScroll: csToolsEnums.MouseBindings.Wheel,
+  Pan: csToolsEnums.MouseBindings.Auxiliary,
+  Zoom: csToolsEnums.MouseBindings.Secondary,
 }
 
 export function ViewerPage() {
@@ -57,6 +68,12 @@ export function ViewerPage() {
   const [rotationDeg, setRotationDeg] = useState(0)
   const [viewerError, setViewerError] = useState<string | null>(null)
   const [isReady, setIsReady] = useState(false)
+  const [viewerMode, setViewerMode] = useState<'stack' | 'advanced'>('stack')
+  const [enhancementFilter, setEnhancementFilter] = useState<'gaussian' | 'median' | 'unsharp'>('gaussian')
+  const [enhancementStrength, setEnhancementStrength] = useState(0.5)
+  const [enhancedImageUrl, setEnhancedImageUrl] = useState<string | null>(null)
+  const [enhancementError, setEnhancementError] = useState<string | null>(null)
+  const [enhancementBusy, setEnhancementBusy] = useState(false)
 
   const imageIds = useMemo(() => {
     const list = instancesQuery.data ?? []
@@ -77,6 +94,7 @@ export function ViewerPage() {
     }
 
     let cancelled = false
+    let resizeObserver: ResizeObserver | null = null
     const renderingEngineId = renderingEngineIdRef.current
     const viewportId = viewportIdRef.current
     const toolGroupId = toolGroupIdRef.current
@@ -129,8 +147,27 @@ export function ViewerPage() {
         await vp.setStack(imageIds, 0)
         if (cancelled) return
 
+        // A new series starts from a clean view: the buttons must match the viewport.
         setSliceIndex(0)
+        setActiveTool('WindowLevel')
+        setInverted(false)
+        setFlipH(false)
+        setFlipV(false)
+        setRotationDeg(0)
+        setSelectedPreset('')
         setIsReady(true)
+
+        // Keep the canvas the same size as its panel (window resize, sidebar, etc.).
+        if (typeof ResizeObserver !== 'undefined') {
+          resizeObserver = new ResizeObserver(() => {
+            try {
+              renderingEngineRef.current?.resize(true, true)
+            } catch {
+              /* engine destroyed */
+            }
+          })
+          if (viewportRef.current) resizeObserver.observe(viewportRef.current)
+        }
 
         if (!applyAutoWindowLevel(vp)) {
           const props = vp.getProperties()
@@ -172,6 +209,7 @@ export function ViewerPage() {
     return () => {
       cancelled = true
       setIsReady(false)
+      resizeObserver?.disconnect()
       element.removeEventListener(Enums.Events.STACK_NEW_IMAGE, onNewImage)
       element.removeEventListener(Enums.Events.VOI_MODIFIED, onVoiModified)
       ToolGroupManager.destroyToolGroup(toolGroupId)
@@ -186,32 +224,26 @@ export function ViewerPage() {
     const toolGroup = ToolGroupManager.getToolGroup(toolGroupIdRef.current)
     if (!toolGroup) return
 
-    for (const [key, csName] of Object.entries(TOOL_MAP)) {
-      if (key === tool) {
-        toolGroup.setToolActive(csName, {
-          bindings: [{ mouseButton: csToolsEnums.MouseBindings.Primary }],
-        })
-      } else if (key === 'StackScroll') {
-        toolGroup.setToolActive(csName, {
-          bindings: [{ mouseButton: csToolsEnums.MouseBindings.Wheel }],
-        })
-      } else if (key === 'Pan') {
-        toolGroup.setToolActive(csName, {
-          bindings: [{ mouseButton: csToolsEnums.MouseBindings.Auxiliary }],
-        })
-      } else if (key === 'Zoom') {
-        toolGroup.setToolActive(csName, {
-          bindings: [{ mouseButton: csToolsEnums.MouseBindings.Secondary }],
-        })
-      } else {
-        toolGroup.setToolPassive(csName)
-      }
+    // First release every tool, then give the chosen tool the left button plus its default
+    // button, and give the other tools back their default buttons. (Previously choosing
+    // "Scroll" removed the mouse-wheel binding, and bindings could pile up between clicks.)
+    for (const csName of Object.values(TOOL_MAP)) {
+      toolGroup.setToolPassive(csName, { removeAllBindings: true })
+    }
+    for (const [key, csName] of Object.entries(TOOL_MAP) as [ActiveToolName, string][]) {
+      const defaultBinding = DEFAULT_BINDINGS[key]
+      const bindings: { mouseButton: csToolsEnums.MouseBindings }[] = []
+      if (key === tool) bindings.push({ mouseButton: csToolsEnums.MouseBindings.Primary })
+      if (defaultBinding !== undefined) bindings.push({ mouseButton: defaultBinding })
+      if (bindings.length > 0) toolGroup.setToolActive(csName, { bindings })
     }
   }
 
   function handleSliceChange(nextIndex: number) {
     const clamped = Math.max(0, Math.min(imageIds.length - 1, nextIndex))
     setSliceIndex(clamped)
+    // A processed image belongs to one slice: moving to another slice shows the original again.
+    if (enhancedImageUrl) handleReturnToOriginal()
     const vp = getViewport()
     if (vp) {
       void vp.setImageIdIndex(clamped)
@@ -260,9 +292,11 @@ export function ViewerPage() {
   }
 
   function handleRotate90() {
-    const next = (rotationDeg + 90) % 360
-    setRotationDeg(next)
     const vp = getViewport()
+    // Start from the viewport's real rotation, so "Rotate Drag" and "Rotate 90°" combine correctly.
+    const current = vp?.getViewPresentation()?.rotation ?? rotationDeg
+    const next = (((Math.round(current / 90) * 90 + 90) % 360) + 360) % 360
+    setRotationDeg(next)
     if (vp) {
       vp.setViewPresentation({ rotation: next })
       vp.render()
@@ -297,6 +331,30 @@ export function ViewerPage() {
       vp.setProperties({ invert: next })
       vp.render()
     }
+  }
+
+  async function handleEnhance() {
+    const instanceId = instancesQuery.data?.[sliceIndex]?.id
+    if (!instanceId) return
+
+    setEnhancementBusy(true)
+    setEnhancementError(null)
+    try {
+      const blob = await enhanceDicomInstance(instanceId, enhancementFilter, enhancementStrength)
+      if (enhancedImageUrl) URL.revokeObjectURL(enhancedImageUrl)
+      setEnhancedImageUrl(URL.createObjectURL(blob))
+    } catch (error) {
+      setEnhancedImageUrl(null)
+      setEnhancementError(error instanceof Error ? error.message : 'Image enhancement failed')
+    } finally {
+      setEnhancementBusy(false)
+    }
+  }
+
+  function handleReturnToOriginal() {
+    if (enhancedImageUrl) URL.revokeObjectURL(enhancedImageUrl)
+    setEnhancedImageUrl(null)
+    setEnhancementError(null)
   }
 
   function handleReset() {
@@ -350,7 +408,10 @@ export function ViewerPage() {
             <select
               aria-label="Select DICOM series"
               value={selectedSeriesId}
-              onChange={(e) => setSearchParams({ seriesId: e.target.value })}
+              onChange={(e) => {
+                handleReturnToOriginal()
+                setSearchParams({ seriesId: e.target.value })
+              }}
               className="h-9 rounded-md border bg-background px-2.5 text-xs"
             >
               {studyQuery.data.series.map((s) => (
@@ -370,8 +431,8 @@ export function ViewerPage() {
         </div>
       </div>
 
-      {/* Interactive Viewer & W/L Toolbar */}
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs">
+      {/* Interactive Viewer & W/L Toolbar (slice viewer only; the advanced panel has its own controls) */}
+      <div className={`flex flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs ${viewerMode === 'advanced' ? 'hidden' : ''}`}>
         <div className="flex items-center gap-1 border-r pr-2">
           {(
             [
@@ -473,8 +534,11 @@ export function ViewerPage() {
               value={windowWidth}
               min={1}
               onChange={(e) => {
+                // Ignore the empty/partial value while typing instead of forcing it to 1.
+                const next = Number(e.target.value)
+                if (e.target.value === '' || !Number.isFinite(next)) return
                 setSelectedPreset('')
-                applyWindowLevel(Number(e.target.value) || 1, windowCenter)
+                applyWindowLevel(next, windowCenter)
               }}
               className="h-7 w-16 rounded border bg-background px-1.5 text-xs"
             />
@@ -487,8 +551,10 @@ export function ViewerPage() {
               aria-label="Window level"
               value={windowCenter}
               onChange={(e) => {
+                const next = Number(e.target.value)
+                if (e.target.value === '' || e.target.value === '-' || !Number.isFinite(next)) return
                 setSelectedPreset('')
-                applyWindowLevel(windowWidth, Number(e.target.value) || 0)
+                applyWindowLevel(windowWidth, next)
               }}
               className="h-7 w-16 rounded border bg-background px-1.5 text-xs"
             />
@@ -496,19 +562,73 @@ export function ViewerPage() {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs">
+        <div className="flex rounded border p-0.5">
+          <button type="button" onClick={() => setViewerMode('stack')} className={`rounded px-2 py-1 ${viewerMode === 'stack' ? 'bg-primary text-primary-foreground' : ''}`}>Slice Viewer</button>
+          <button type="button" onClick={() => setViewerMode('advanced')} className={`rounded px-2 py-1 ${viewerMode === 'advanced' ? 'bg-primary text-primary-foreground' : ''}`}>Advanced (MPR / 3D)</button>
+        </div>
+
+        {viewerMode === 'stack' && (<>
+        <select aria-label="Enhancement filter" value={enhancementFilter} onChange={(event) => setEnhancementFilter(event.target.value as 'gaussian' | 'median' | 'unsharp')} className="h-8 rounded border bg-background px-2">
+          <option value="gaussian">Gaussian smoothing</option>
+          <option value="median">Median filtering</option>
+          <option value="unsharp">Unsharp masking</option>
+        </select>
+        <label className="flex items-center gap-2">Strength
+          <input aria-label="Enhancement strength" type="range" min={0} max={1} step={0.05} value={enhancementStrength} onChange={(event) => setEnhancementStrength(Number(event.target.value))} />
+          <span className="w-8 font-mono">{enhancementStrength.toFixed(2)}</span>
+        </label>
+        <button type="button" onClick={handleEnhance} disabled={enhancementBusy || !instancesQuery.data?.[sliceIndex]} className="rounded bg-muted px-2.5 py-1.5 font-medium disabled:opacity-40">
+          {enhancementBusy ? 'Processing...' : 'Apply processed view'}
+        </button>
+        {enhancedImageUrl && (
+          <>
+            <span className="rounded bg-amber-100 px-2 py-1 font-semibold text-amber-900">PROCESSED</span>
+            <button type="button" onClick={handleReturnToOriginal} className="rounded border px-2.5 py-1.5">Return to original</button>
+          </>
+        )}
+        </>)}
+      </div>
+
+      {enhancementError && <div role="alert" className="rounded border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">{enhancementError}</div>}
+
       {viewerError && (
         <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
           {viewerError}
         </div>
       )}
 
-      {/* Cornerstone3D Viewport Container (must remain empty DOM element for Cornerstone canvas) */}
-      <div className="relative flex-1 overflow-hidden rounded-lg border bg-black">
-        <div id="viewer-root" data-testid="viewer-container" ref={viewportRef} className="h-full w-full" />
+      {/*
+        Cornerstone3D viewport container. The slice viewport element stays mounted at all times:
+        the processed image and the advanced panel are drawn ON TOP of it. Previously they replaced
+        it, so after "Advanced" or "Apply processed view" the stack viewport was attached to a
+        removed element and the slice viewer came back black.
+      */}
+      <div className="relative min-h-[320px] flex-1 overflow-hidden rounded-lg border bg-black">
+        <div
+          id="viewer-root"
+          data-testid="viewer-container"
+          ref={viewportRef}
+          className="h-full w-full"
+          onContextMenu={(event) => event.preventDefault()}
+        />
+
+        {viewerMode === 'stack' && enhancedImageUrl && (
+          <div className="absolute inset-0 bg-black">
+            <img src={enhancedImageUrl} alt="Processed MRI DICOM slice" className="h-full w-full object-contain" />
+            <span className="absolute left-3 top-3 rounded bg-amber-500 px-2 py-1 text-xs font-semibold text-black">PROCESSED IMAGE</span>
+          </div>
+        )}
+
+        {viewerMode === 'advanced' && (
+          <div className="absolute inset-0 overflow-auto bg-black p-2">
+            <AdvancedViewerPanel imageIds={imageIds} />
+          </div>
+        )}
       </div>
 
       {/* Slice Navigation Footer */}
-      {imageIds.length > 0 && (
+      {imageIds.length > 0 && viewerMode === 'stack' && (
         <div className="flex items-center gap-3 rounded-lg border bg-card px-3 py-2 text-xs">
           <button
             type="button"

@@ -6,6 +6,8 @@ import {
   PanTool,
   PlanarRotateTool,
   StackScrollTool,
+  CrosshairsTool,
+  TrackballRotateTool,
   WindowLevelTool,
   ZoomTool,
 } from '@cornerstonejs/tools'
@@ -36,7 +38,16 @@ export function ensureCornerstoneInitialized(): Promise<void> {
     addTool(ZoomTool)
     addTool(StackScrollTool)
     addTool(PlanarRotateTool)
+    addTool(CrosshairsTool)
+    // Mouse rotation in the 3D volume view
+    addTool(TrackballRotateTool)
   })()
+
+  // If initialisation fails (e.g. WebGL unavailable), allow a later retry instead of
+  // returning the same rejected promise forever.
+  initPromise.catch(() => {
+    initPromise = null
+  })
 
   return initPromise
 }

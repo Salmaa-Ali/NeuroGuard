@@ -89,6 +89,54 @@ public class CdssMlClient {
         }
     }
 
+    public byte[] enhanceDicom(
+        byte[] dicomBytes,
+        String filename,
+        String filter,
+        double strength
+    ) {
+        ByteArrayResource resource =
+            new ByteArrayResource(dicomBytes) {
+                @Override
+                public String getFilename() {
+                    return filename == null || filename.isBlank() ? "instance.dcm" : filename;
+                }
+            };
+
+        HttpHeaders partHeaders = new HttpHeaders();
+        partHeaders.setContentType(MediaType.parseMediaType("application/dicom"));
+        partHeaders.setContentDispositionFormData("file", resource.getFilename());
+
+        HttpEntity<ByteArrayResource> fileEntity = new HttpEntity<>(resource, partHeaders);
+        MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+        body.add("file", fileEntity);
+        body.add("filter", filter);
+        body.add("strength", String.valueOf(strength));
+
+        try {
+            return client.post()
+                .uri("/internal/dicom/enhance")
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(body)
+                .retrieve()
+                .body(byte[].class);
+        } catch (RestClientResponseException ex) {
+            String detail = extractDetail(ex.getResponseBodyAsString());
+            if (ex.getStatusCode().is4xxClientError()) {
+                throw new BadRequestException(detail != null ? detail : "Invalid DICOM enhancement request.", "filter");
+            }
+            throw new ResponseStatusException(
+                HttpStatus.BAD_GATEWAY,
+                detail != null ? detail : "CDSS-B ML service returned an enhancement error."
+            );
+        } catch (RestClientException ex) {
+            throw new ResponseStatusException(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "CDSS-B ML service is unavailable. Ensure the ML service is running."
+            );
+        }
+    }
+
     private String extractDetail(String body) {
         if (body == null || body.isBlank()) {
             return null;
