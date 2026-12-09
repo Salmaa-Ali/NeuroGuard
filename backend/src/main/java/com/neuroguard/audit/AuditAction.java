@@ -30,4 +30,5 @@ public final class AuditAction {
     public static final String CDSS_REVIEWED = "CDSS_REVIEWED";
     public static final String DICOM_UPLOADED = "DICOM_UPLOADED";
     public static final String DICOM_STUDY_RECONCILED = "DICOM_STUDY_RECONCILED";
+    public static final String HL7_MESSAGE_RETRIED = "HL7_MESSAGE_RETRIED";
 }

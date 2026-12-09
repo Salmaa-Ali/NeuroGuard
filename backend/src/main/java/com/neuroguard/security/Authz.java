@@ -99,4 +99,8 @@ public final class Authz {
     /** DICOM studies/series/instances read: Radiologist, Neurologist, MRI tech, or Patient (own verified studies). */
     public static final String DICOM_READ =
             "(hasRole('CLINICAL_STAFF') and @access.hasAnyScope('RADIOLOGIST','NEUROLOGIST','MRI_TECHNOLOGIST')) or hasRole('PATIENT')";
+
+    /** EMR read-back screen: Neurologist or Radiologist. */
+    public static final String EMR_READ =
+            "hasRole('CLINICAL_STAFF') and @access.hasAnyScope('NEUROLOGIST','RADIOLOGIST')";
 }

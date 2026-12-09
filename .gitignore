@@ -44,3 +44,7 @@ icd10cm*.zip
 .idea/
 .vscode/
 *.iml
+
+# EMR simulator database
+emr-simulator/.venv/
+emr-simulator/emr_simulator.db

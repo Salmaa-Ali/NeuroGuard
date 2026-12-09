@@ -9,6 +9,8 @@ import com.neuroguard.security.CurrentUser;
 import com.neuroguard.staff.repository.StaffRepository;
 import com.neuroguard.staff.entity.BaseRole;
 import com.neuroguard.staff.entity.PermissionScope;
+import com.neuroguard.hl7.event.AppointmentBookedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,8 +22,9 @@ public class AppointmentService {
     private final AppointmentRepository appointments;
     private final PatientRepository patients;
     private final StaffRepository staff;
-    public AppointmentService(AppointmentRepository appointments, PatientRepository patients, StaffRepository staff) {
-        this.appointments = appointments; this.patients = patients; this.staff = staff;
+    private final ApplicationEventPublisher eventPublisher;
+    public AppointmentService(AppointmentRepository appointments, PatientRepository patients, StaffRepository staff, ApplicationEventPublisher eventPublisher) {
+        this.appointments = appointments; this.patients = patients; this.staff = staff; this.eventPublisher = eventPublisher;
     }
     @Transactional(readOnly = true)
     public PageResponse<AppointmentResponse> list(UUID patientId, int page, int size) {
@@ -41,7 +44,9 @@ public class AppointmentService {
             throw new ConflictException("The patient or clinician already has an appointment at that time");
         Appointment a = new Appointment(); a.setPatient(patient); a.setStaff(clinician); a.setScheduledTime(start);
         a.setDurationMinutes(request.durationMinutes()); a.setReason(request.reason());
-        return AppointmentResponse.from(appointments.save(a));
+        Appointment saved = appointments.save(a);
+        eventPublisher.publishEvent(new AppointmentBookedEvent(saved.getId()));
+        return AppointmentResponse.from(saved);
     }
     @Transactional
     public AppointmentResponse setStatus(UUID id, AppointmentStatus status) {
