@@ -8,9 +8,11 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 @Component
 @RequiredArgsConstructor
+@ConditionalOnProperty(name = "hl7.events.enabled", havingValue = "true", matchIfMissing = true)
 public class Hl7EventListener {
 
     private final Hl7DispatchService dispatchService;
