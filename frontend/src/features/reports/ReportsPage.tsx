@@ -7,7 +7,9 @@ import { PageHeader } from '@/components/app/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { useMriOrders } from '@/features/imaging/api'
+import { useDicomStudies, useMriOrders, type DicomStudyRecord } from '@/features/imaging/api'
+import { StudyQaLine } from '@/features/scanners'
+import { scanDate } from '@/features/scanners/qa'
 
 import {
   useCreateReport,
@@ -23,12 +25,24 @@ function statusBadge(status: RadiologyReport['status']) {
     : 'bg-amber-100 text-amber-800'
 }
 
+/** The order's studies, one line per scanner and scan date. QA status only informs; it blocks nothing. */
+function OrderScanQa({ studies, orderId }: { studies: DicomStudyRecord[]; orderId: string }) {
+  const unique = new Map(
+    studies
+      .filter((s) => s.orderId === orderId)
+      .map((s) => [`${s.scannerId}|${scanDate(s.studyDate)}`, s]),
+  )
+  return [...unique.entries()].map(([key, study]) => <StudyQaLine key={key} study={study} />)
+}
+
 function ReportCard({
   report,
   canWrite,
+  studies,
 }: {
   report: RadiologyReport
   canWrite: boolean
+  studies: DicomStudyRecord[]
 }) {
   const [editing, setEditing] = useState(false)
   const [findings, setFindings] = useState(report.findings)
@@ -86,6 +100,8 @@ function ReportCard({
           {report.status}
         </span>
       </div>
+
+      <OrderScanQa studies={studies} orderId={report.orderId} />
 
       {editing ? (
         <form onSubmit={handleSave} className="space-y-3 border-t pt-3">
@@ -172,6 +188,8 @@ export function ReportsPage() {
 
   const reportsQuery = useReports()
   const ordersQuery = useMriOrders()
+  const studiesQuery = useDicomStudies()
+  const studies = studiesQuery.data ?? []
   const create = useCreateReport()
 
   const [orderId, setOrderId] = useState('')
@@ -233,6 +251,8 @@ export function ReportsPage() {
               </select>
             </label>
 
+            {orderId && <OrderScanQa studies={studies} orderId={orderId} />}
+
             <label className="block space-y-1 text-sm">
               Findings
               <Textarea
@@ -288,7 +308,7 @@ export function ReportsPage() {
         ) : (
           <div className="space-y-4 p-5">
             {reportsQuery.data.map((report) => (
-              <ReportCard key={report.id} report={report} canWrite={canWrite} />
+              <ReportCard key={report.id} report={report} canWrite={canWrite} studies={studies} />
             ))}
           </div>
         )}

@@ -66,3 +66,14 @@ export function toLocalInput(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
+
+/** DICOM StudyDate ("20261112") as "2026-11-12"; null if missing or not a real date. */
+export function scanDate(studyDate: string | null | undefined): string | null {
+  const m = /^(\d{4})(\d{2})(\d{2})$/.exec(studyDate?.trim() ?? '')
+  if (!m) return null
+  const iso = `${m[1]}-${m[2]}-${m[3]}`
+  const d = new Date(`${iso}T00:00:00Z`)
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(iso) ? iso : null
+}
+
+export const NO_QA_BEFORE_SCAN = 'No QA recorded on or before the scan date'

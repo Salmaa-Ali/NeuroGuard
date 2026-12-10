@@ -83,11 +83,20 @@ public class ScannerQueryService {
                 last == null ? null : CalibrationSummary.from(last), coils, s.getCreatedAt(), s.getUpdatedAt());
     }
 
+    /**
+     * {@code asOf} null = the status today. Otherwise the status on that date (for a study, the scan date):
+     * only sessions performed up to the end of that UTC day count, and lateness is measured against that day.
+     * Sessions entered later but performed earlier are included, because they describe the scanner at that time.
+     */
     @Transactional(readOnly = true)
-    public QaSummary qaSummary(UUID id) {
+    public QaSummary qaSummary(UUID id, LocalDate asOf) {
         ScannerDevice s = scannerService.find(id);
-        CalibrationSession last = sessions.findFirstByScannerIdOrderByPerformedAtDescIdDesc(id).orElse(null);
-        LocalDate today = today();
+        CalibrationSession last = asOf == null
+                ? sessions.findFirstByScannerIdOrderByPerformedAtDescIdDesc(id).orElse(null)
+                : sessions.findByScannerIdAndPerformedAtBeforeOrderByPerformedAtDescIdDesc(id,
+                                asOf.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant(), PageRequest.of(0, 1))
+                        .stream().findFirst().orElse(null);
+        LocalDate today = asOf == null ? today() : asOf;
         QaStatus status = qaStatus(last, today);
         return new QaSummary(s.getId(), s.getName(), s.getFieldStrength(), status,
                 status == QaStatus.FAILED || status == QaStatus.OVERDUE,
