@@ -40,15 +40,21 @@ export const ACCESS = {
   appointments: { scopes: ['NEUROLOGIST', 'RADIOLOGIST', 'MRI_TECHNOLOGIST', 'BILLING_CLERK'] },
   mriOrders: { roles: ['PATIENT'], scopes: ['NEUROLOGIST', 'RADIOLOGIST', 'MRI_TECHNOLOGIST'] },
   clinical: { scopes: ['NEUROLOGIST'] },
-  studies: { scopes: ['RADIOLOGIST'] },
-  dicomUpload: { scopes: ['MRI_TECHNOLOGIST'] },
-  reports: { roles: ['ADMIN'], scopes: ['RADIOLOGIST'] },
+  studies: { scopes: ['RADIOLOGIST', 'NEUROLOGIST', 'MRI_TECHNOLOGIST'] },
+  /** Clinical route access. Patient study listings are available separately without the clinical viewer. */
+  studiesRead: { scopes: ['RADIOLOGIST', 'NEUROLOGIST', 'MRI_TECHNOLOGIST'] },
+  dicomUpload: { scopes: ['MRI_TECHNOLOGIST', 'RADIOLOGIST'] },
+  reports: { scopes: ['RADIOLOGIST', 'NEUROLOGIST'] },
   /** Sidebar entry "Scanners & QA": biomedical engineer and admin. */
   scanners: { roles: ['ADMIN'], scopes: ['BIOMEDICAL_ENGINEER'] },
+  cdss: {
+    scopes: ['NEUROLOGIST', 'RADIOLOGIST'],
+  },
   /** Scanners & calibration, read (Authz.SCANNER_READ): admin + four clinical scopes; not billing clerk or patients. */
   scannersRead: {
     roles: ['ADMIN'],
     scopes: ['NEUROLOGIST', 'RADIOLOGIST', 'MRI_TECHNOLOGIST', 'BIOMEDICAL_ENGINEER'],
+    
   },
   /** Scanners & calibration, write (Authz.SCANNER_WRITE): biomedical engineer only. */
   scannersWrite: { scopes: ['BIOMEDICAL_ENGINEER'] },
@@ -60,6 +66,9 @@ export const ACCESS = {
   patientRecord: {
     scopes: ['NEUROLOGIST', 'RADIOLOGIST', 'MRI_TECHNOLOGIST', 'BILLING_CLERK'],
   },
+  /**hl7 messages & EMR records */
+  hl7Messages: { roles: ['ADMIN'] },
+  emrRecords: { scopes: ['NEUROLOGIST', 'RADIOLOGIST'] },
 } as const satisfies Record<string, Access>
 
 export interface NavItem {
@@ -79,6 +88,7 @@ export const AREAS: NavItem[] = [
   { label: 'MRI orders', to: '/mri-orders', access: ACCESS.mriOrders },
   { label: 'MRI studies / Viewer', to: '/studies', access: ACCESS.studies },
   { label: 'DICOM upload', to: '/dicom-upload', access: ACCESS.dicomUpload },
+  { label: 'My MRI studies', to: '/my/studies', access: ACCESS.patient },
   { label: 'Clinical', to: '/clinical', access: ACCESS.clinical },
   { label: 'My prescriptions', to: '/my/prescriptions', access: ACCESS.patient },
   { label: 'Reports', to: '/reports', access: ACCESS.reports },
@@ -87,8 +97,11 @@ export const AREAS: NavItem[] = [
   { label: 'Invoices', to: '/invoices', access: ACCESS.invoices },
   { label: 'Payments', to: '/payments', access: ACCESS.payments },
   { label: 'My invoices', to: '/my/invoices', access: ACCESS.patient },
+  { label: 'HL7 messages', to: '/hl7-messages', access: ACCESS.hl7Messages },
+  { label: 'EMR records', to: '/emr-records', access: ACCESS.emrRecords },
 ]
 
 export function getAreas(user: AccessSubject | null): NavItem[] {
   return AREAS.filter((a) => isAllowed(user, a.access))
+
 }

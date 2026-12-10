@@ -20,6 +20,7 @@ import com.neuroguard.scanner.service.ScannerService;
 import com.neuroguard.security.Authz;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -35,6 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.time.LocalDate;
 import java.util.UUID;
 
 /**
@@ -85,8 +87,9 @@ public class ScannerController {
     /** Compact read-only QA status for the viewer's equipment panel. */
     @GetMapping("/{id}/qa-summary")
     @PreAuthorize(Authz.SCANNER_READ)
-    public QaSummary qaSummary(@PathVariable UUID id) {
-        return queryService.qaSummary(id);
+    public QaSummary qaSummary(@PathVariable UUID id,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOf) {
+        return queryService.qaSummary(id, asOf);
     }
 
     /** Newest first. */

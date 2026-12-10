@@ -1,6 +1,7 @@
 import {
   Activity,
   Banknote,
+  Brain,
   CalendarDays,
   ClipboardList,
   FileText,
@@ -28,6 +29,7 @@ export const NAV_ICON: Record<string, LucideIcon> = {
   '/appointments': CalendarDays,
   '/my/appointments': CalendarDays,
   '/mri-orders': ClipboardList,
+  '/cdss/tumour-triage': Brain,
   '/studies': ScanLine,
   '/dicom-upload': FileUp,
   '/clinical': Stethoscope,
@@ -52,6 +54,7 @@ const GROUP_OF: Record<string, string> = {
   '/my/reports': 'My care',
   '/my/invoices': 'My care',
   '/mri-orders': 'Imaging',
+  '/cdss/tumour-triage': 'Imaging',
   '/studies': 'Imaging',
   '/dicom-upload': 'Imaging',
   '/reports': 'Imaging',

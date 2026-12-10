@@ -69,6 +69,14 @@ public final class Authz {
             "(hasRole('CLINICAL_STAFF') and @access.hasAnyScope('NEUROLOGIST','RADIOLOGIST','MRI_TECHNOLOGIST','BILLING_CLERK'))"
                     + " or @access.isSelf(#patientId)";
 
+    /** A patient may update only their own demographic profile through the restricted profile DTO. */
+    public static final String PATIENT_PROFILE_WRITE_SELF =
+            "hasRole('PATIENT') and @access.isSelf(#patientId)";
+
+    /** Neurologist-only write access to the clinician-managed neurology history field. */
+    public static final String PATIENT_HISTORY_WRITE =
+            "hasRole('CLINICAL_STAFF') and @access.hasAnyScope('NEUROLOGIST')";
+
     /** Patient list & lookup by patient_number: clinical staff scopes allowed to read patient profiles. */
     public static final String PATIENT_LIST =
             "hasRole('CLINICAL_STAFF') and @access.hasAnyScope('NEUROLOGIST','RADIOLOGIST','MRI_TECHNOLOGIST','BILLING_CLERK')";
@@ -91,4 +99,37 @@ public final class Authz {
     /** Scanners, accessories, QA tests and calibration sessions, write: Biomedical engineer only. */
     public static final String SCANNER_WRITE =
             "hasRole('CLINICAL_STAFF') and @access.hasAnyScope('BIOMEDICAL_ENGINEER')";
+    public static final String CDSS_RUN =
+    "hasRole('CLINICAL_STAFF') and @access.hasAnyScope('RADIOLOGIST','NEUROLOGIST')";
+
+    public static final String CDSS_READ = CDSS_RUN;
+
+    public static final String CDSS_REVIEW = CDSS_RUN;
+
+    /** DICOM upload & reconciliation: MRI technologist or Radiologist. */
+    public static final String DICOM_UPLOAD =
+            "hasRole('CLINICAL_STAFF') and @access.hasAnyScope('MRI_TECHNOLOGIST','RADIOLOGIST')";
+
+    public static final String DICOM_RECONCILE = DICOM_UPLOAD;
+
+    /** DICOM studies/series/instances read: Radiologist, Neurologist, MRI tech, or Patient (own verified studies). */
+    public static final String DICOM_READ =
+            "(hasRole('CLINICAL_STAFF') and @access.hasAnyScope('RADIOLOGIST','NEUROLOGIST','MRI_TECHNOLOGIST')) or hasRole('PATIENT')";
+
+    /** EMR read-back screen: Neurologist or Radiologist. */
+    public static final String EMR_READ =
+            "hasRole('CLINICAL_STAFF') and @access.hasAnyScope('NEUROLOGIST','RADIOLOGIST')";
+
+    /** Radiology reports: Radiologist writes/signs; Radiologist and Neurologist read all; Patient reads own signed. */
+    public static final String REPORT_WRITE =
+            "hasRole('CLINICAL_STAFF') and @access.hasAnyScope('RADIOLOGIST')";
+
+    public static final String REPORT_READ_ALL =
+            "hasRole('CLINICAL_STAFF') and @access.hasAnyScope('RADIOLOGIST','NEUROLOGIST')";
+
+    public static final String REPORT_READ_BY_PATIENT =
+            REPORT_READ_ALL + " or @access.isSelf(#patientId)";
+
+    public static final String REPORT_READ_BY_RECORD =
+            REPORT_READ_ALL + " or hasRole('PATIENT')";
 }

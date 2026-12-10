@@ -13,7 +13,7 @@ describe('role-based navigation', () => {
       'Staff management',
       'Audit log',
       'Scanners & QA',
-      'Reports',
+      'HL7 messages',
     ])
   })
 
@@ -23,7 +23,11 @@ describe('role-based navigation', () => {
       'Patients',
       'Appointments',
       'MRI orders',
+      'MRI studies / Viewer',
       'Clinical',
+      'Reports',
+      'CDSS-B Tumour Triage',
+      'EMR records',
     ])
   })
 
@@ -31,15 +35,22 @@ describe('role-based navigation', () => {
     expect(labels(clinical('RADIOLOGIST'))).toEqual([
       'Dashboard',
       'Patients',
+      'Appointments',
+      'MRI orders',
       'MRI studies / Viewer',
+      'DICOM upload',
       'Reports',
+      'CDSS-B Tumour Triage',
+      'EMR records',
     ])
   })
 
   it('MRI technologist', () => {
     expect(labels(clinical('MRI_TECHNOLOGIST'))).toEqual([
       'Dashboard',
+      'Appointments',
       'MRI orders',
+      'MRI studies / Viewer',
       'DICOM upload',
     ])
   })
@@ -62,6 +73,8 @@ describe('role-based navigation', () => {
       'Dashboard',
       'My profile',
       'My appointments',
+      'MRI orders',
+      'My MRI studies',
       'My prescriptions',
       'My invoices',
       'My reports',

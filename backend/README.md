@@ -14,6 +14,8 @@ The team shares ONE hosted Postgres, so everyone sees the same data. You do not 
    `.env` is git-ignored. Never commit it.
 3. `./mvnw spring-boot:run`. Flyway applies any new migrations to the shared DB automatically.
 
+The shared database contains DICOM study metadata only. Original DICOM files are stored on each backend machine's local disk, so upload a study on each machine that needs to display it. The default local storage directory is `backend/data/dicom` when started from `backend/`; it can be changed with `DICOM_STORAGE_DIR`.
+
 Rules for the shared DB:
 - Schema changes only through a new `src/main/resources/db/migration/V<n>__description.sql`. Never edit an applied migration (Flyway will refuse to start for everyone). Tell the team before pushing one, and renumber if two people create the same version.
 - Do not store real patient data. Prefix test records (e.g. name "TEST ...") so they are easy to clean up.
@@ -147,6 +149,14 @@ changes any patient study or report. The risk score is **indicative**, not a saf
   **The seeded ACR tolerances are example placeholder values** (`is_placeholder = true`, shown as
   "Placeholder: confirm with medical physicist"), used until the team decides on real tolerances.
   They are not for clinical use.
+
+### QA status next to a study
+- `GET /api/scanners/{id}/qa-summary?asOf=YYYY-MM-DD` gives the status **on that date**. Only sessions performed up
+  to the end of that day (UTC) count. Without `asOf` it gives today's status.
+- The image viewer and the Reports page pass the DICOM StudyDate as `asOf`. A study is linked to a scanner on upload,
+  by device serial number or else station name; otherwise the screens say "Scanner unverified".
+- It only informs. A flagged status never blocks viewing, reporting or signing.
+- Limit: only the date is used, so a session performed later on the scan day also counts.
 
 ## MRI orders
 - A neurologist creates an order with `POST /api/mri-orders` and a body of `{ appointmentId, indication }`.

@@ -1,9 +1,15 @@
 package com.neuroguard.patient.service;
 
+import com.neuroguard.audit.AuditAction;
+import com.neuroguard.audit.service.AuditService;
 import com.neuroguard.common.PageResponse;
 import com.neuroguard.common.ResourceNotFoundException;
 import com.neuroguard.patient.dto.PatientSummary;
+import com.neuroguard.patient.dto.UpdateClinicalHistoryRequest;
+import com.neuroguard.patient.dto.UpdatePatientProfileRequest;
+import com.neuroguard.patient.entity.Patient;
 import com.neuroguard.patient.repository.PatientRepository;
+import com.neuroguard.security.CurrentUser;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -17,9 +23,11 @@ public class PatientService {
     private static final int MAX_PAGE_SIZE = 100;
 
     private final PatientRepository patientRepository;
+    private final AuditService auditService;
 
-    public PatientService(PatientRepository patientRepository) {
+    public PatientService(PatientRepository patientRepository, AuditService auditService) {
         this.patientRepository = patientRepository;
+        this.auditService = auditService;
     }
 
     @Transactional(readOnly = true)
@@ -45,5 +53,37 @@ public class PatientService {
         return patientRepository.findByPatientNumber(patientNumber.trim())
                 .map(PatientSummary::from)
                 .orElseThrow(() -> new ResourceNotFoundException("Patient", patientNumber));
+    }
+
+    @Transactional
+    public PatientSummary updateOwnProfile(UUID patientId, UpdatePatientProfileRequest request) {
+        Patient patient = requirePatient(patientId);
+        patient.setName(request.name().trim());
+        patient.setDateOfBirth(request.dateOfBirth());
+        patient.setPhone(request.phone() == null || request.phone().isBlank() ? null : request.phone().trim());
+        patient = patientRepository.saveAndFlush(patient);
+
+        CurrentUser actor = CurrentUser.require();
+        auditService.record(actor.actorType(), actor.id(), AuditAction.PATIENT_PROFILE_UPDATED,
+                "PATIENT", patient.getId());
+        return PatientSummary.from(patient);
+    }
+
+    @Transactional
+    public PatientSummary updateClinicalHistory(UUID patientId, UpdateClinicalHistoryRequest request) {
+        Patient patient = requirePatient(patientId);
+        patient.setNeurologyHistory(request.neurologyHistory() == null || request.neurologyHistory().isBlank()
+                ? null : request.neurologyHistory().trim());
+        patient = patientRepository.saveAndFlush(patient);
+
+        CurrentUser actor = CurrentUser.require();
+        auditService.record(actor.actorType(), actor.id(), AuditAction.PATIENT_HISTORY_UPDATED,
+                "PATIENT", patient.getId());
+        return PatientSummary.from(patient);
+    }
+
+    private Patient requirePatient(UUID patientId) {
+        return patientRepository.findById(patientId)
+                .orElseThrow(() -> new ResourceNotFoundException("Patient", patientId));
     }
 }

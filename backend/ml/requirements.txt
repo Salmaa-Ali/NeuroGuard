@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+python-multipart
+pydicom
+SimpleITK
+numpy
+Pillow
+torch
+torchvision
+matplotlib
+scikit-learn

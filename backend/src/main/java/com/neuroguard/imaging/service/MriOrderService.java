@@ -10,6 +10,8 @@ import com.neuroguard.imaging.entity.*;
 import com.neuroguard.imaging.repository.MriOrderRepository;
 import com.neuroguard.patient.repository.PatientRepository;
 import com.neuroguard.security.CurrentUser;
+import com.neuroguard.hl7.event.MriOrderCreatedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,9 +21,11 @@ public class MriOrderService {
     static final String ENTITY = "MRI_ORDER";
     private final MriOrderRepository orders; private final AppointmentRepository appointments; private final PatientRepository patients;
     private final AccessionNumberGenerator accessionNumbers; private final AuditService auditService;
+    private final ApplicationEventPublisher eventPublisher;
+
     public MriOrderService(MriOrderRepository orders, AppointmentRepository appointments, PatientRepository patients,
-                           AccessionNumberGenerator accessionNumbers, AuditService auditService) {
-        this.orders=orders; this.appointments=appointments; this.patients=patients; this.accessionNumbers=accessionNumbers; this.auditService=auditService;
+                           AccessionNumberGenerator accessionNumbers, AuditService auditService, ApplicationEventPublisher eventPublisher) {
+        this.orders=orders; this.appointments=appointments; this.patients=patients; this.accessionNumbers=accessionNumbers; this.auditService=auditService; this.eventPublisher=eventPublisher;
     }
     @Transactional(readOnly=true) public PageResponse<MriOrderResponse> list(UUID patientId,int page,int size) {
         var pageable=Pages.of(page,size, Sort.by(Sort.Order.desc("createdAt"),Sort.Order.asc("id")));
@@ -40,6 +44,7 @@ public class MriOrderService {
         order.setAccessionNumber(accessionNumbers.next()); order.setIndication(request.indication());
         order=orders.saveAndFlush(order);
         audit(AuditAction.MRI_ORDER_CREATED, order.getId());
+        eventPublisher.publishEvent(new MriOrderCreatedEvent(order.getId()));
         return MriOrderResponse.from(order);
     }
     @Transactional public MriOrderResponse setStatus(UUID id,MriOrderStatus status) {

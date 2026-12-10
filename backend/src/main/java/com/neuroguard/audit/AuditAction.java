@@ -9,6 +9,8 @@ public final class AuditAction {
     public static final String LOGIN_SUCCESS = "LOGIN_SUCCESS";
     public static final String LOGIN_FAILED = "LOGIN_FAILED";
     public static final String PATIENT_REGISTERED = "PATIENT_REGISTERED";
+    public static final String PATIENT_PROFILE_UPDATED = "PATIENT_PROFILE_UPDATED";
+    public static final String PATIENT_HISTORY_UPDATED = "PATIENT_HISTORY_UPDATED";
     public static final String STAFF_CREATED = "STAFF_CREATED";
     public static final String STAFF_ROLE_CHANGED = "STAFF_ROLE_CHANGED";
     public static final String DIAGNOSIS_CREATED = "DIAGNOSIS_CREATED";
@@ -26,4 +28,11 @@ public final class AuditAction {
     public static final String QA_TEST_CHANGED = "QA_TEST_CHANGED";
     public static final String MRI_ORDER_CREATED = "MRI_ORDER_CREATED";
     public static final String MRI_ORDER_STATUS_CHANGED = "MRI_ORDER_STATUS_CHANGED";
+    public static final String CDSS_EXECUTED = "CDSS_EXECUTED";
+    public static final String CDSS_REVIEWED = "CDSS_REVIEWED";
+    public static final String DICOM_UPLOADED = "DICOM_UPLOADED";
+    public static final String DICOM_STUDY_RECONCILED = "DICOM_STUDY_RECONCILED";
+    public static final String HL7_MESSAGE_RETRIED = "HL7_MESSAGE_RETRIED";
+    public static final String REPORT_CREATED = "REPORT_CREATED";
+    public static final String REPORT_SIGNED = "REPORT_SIGNED";
 }

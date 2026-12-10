@@ -8,6 +8,7 @@ import { imaging } from './imaging/feature'
 import { patients } from './patients/feature'
 import { reports } from './reports/feature'
 import { scanners } from './scanners/feature'
+import{ hl7 } from './hl7/feature'  
 import type { Feature } from './types'
 
 /**
@@ -25,4 +26,5 @@ export const features: Feature[] = [
   scanners,
   reports,
   cdss,
+  hl7,
 ]

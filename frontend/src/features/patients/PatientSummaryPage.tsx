@@ -1,8 +1,10 @@
 import { Link, useParams } from 'react-router-dom'
+import { useAuth } from '@/auth/context'
 import { PageHeader } from '@/components/app/PageHeader'
 import { PatientDetails } from '@/components/app/PatientDetails'
 
 export function PatientSummaryPage() {
+  const { user } = useAuth()
   const { patientId, id } = useParams<{ patientId?: string; id?: string }>()
   const actualId = patientId ?? id
 
@@ -20,7 +22,10 @@ export function PatientSummaryPage() {
           </Link>
         }
       />
-      <PatientDetails patientId={actualId} />
+      <PatientDetails
+        patientId={actualId}
+        canEditClinicalHistory={user?.scope === 'NEUROLOGIST'}
+      />
     </>
   )
 }

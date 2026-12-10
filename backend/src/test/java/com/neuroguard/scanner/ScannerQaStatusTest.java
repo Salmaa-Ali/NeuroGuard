@@ -136,4 +136,29 @@ class ScannerQaStatusTest extends ScannerTestSupport {
                 .andExpect(jsonPath("$.overdue").value(0))
                 .andExpect(jsonPath("$.dueSoon").value(0));
     }
+
+    @Test
+    void qaSummaryAsOfAPastDateIgnoresLaterSessions() throws Exception {
+        testClock.setInstant(Instant.parse("2026-04-01T12:00:00Z"));   // this class fixes an earlier "now"
+        String scanner = createScanner("TEST As-of", "TEST-SN-ASOF", 30);
+        String geom = createQaTest("TEST_ASOF", 188, 192);
+        recordOk(scanner, Instant.parse("2026-01-10T09:00:00Z"), geom, 190);   // pass, due 2026-02-09
+        recordOk(scanner, Instant.parse("2026-03-05T15:00:00Z"), geom, 200);   // fail
+        String url = "/api/scanners/" + scanner + "/qa-summary?asOf=";
+        String t = bearer(radiologist);
+
+        get(url + "2026-01-09", t).andExpect(jsonPath("$.qaStatus").value("NEVER_CALIBRATED"))
+                .andExpect(jsonPath("$.lastQaAt").doesNotExist());
+        get(url + "2026-01-12", t).andExpect(jsonPath("$.qaStatus").value("DUE_SOON"))
+                .andExpect(jsonPath("$.evaluatedOn").value("2026-01-12"))
+                .andExpect(jsonPath("$.flaggedForReview").value(false));
+        get(url + "2026-02-20", t).andExpect(jsonPath("$.qaStatus").value("OVERDUE"))
+                .andExpect(jsonPath("$.lastQaResult").value("PASS"));
+        // performed on the scan day itself counts
+        get(url + "2026-03-05", t).andExpect(jsonPath("$.qaStatus").value("FAILED"))
+                .andExpect(jsonPath("$.flaggedForReview").value(true));
+
+        assertStandardError(get(url + "not-a-date", t), 400);
+        assertStandardError(get(url + "2026-01-12", bearer(billingClerk)), 403);
+    }
 }
