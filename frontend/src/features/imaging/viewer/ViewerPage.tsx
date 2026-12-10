@@ -14,6 +14,7 @@ import { API_BASE_URL } from '@/api/client'
 import { useAuth } from '@/auth/context'
 import { toApiError } from '@/api/errors'
 import { classifyDicomSeries, type TumourDemoResult } from '@/features/cdss/api'
+import { StudyQaPanel } from '@/features/scanners'
 import { enhanceDicomInstance, useDicomStudyByUid, useSeriesInstances } from '../api'
 import { AdvancedViewerPanel } from './AdvancedViewerPanel'
 import { ensureCornerstoneInitialized } from './cornerstoneInit'
@@ -553,6 +554,7 @@ export function ViewerPage() {
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row-reverse">
       <aside className="flex max-h-[42vh] w-full shrink-0 flex-col gap-3 overflow-y-auto rounded-lg border bg-card p-3 text-xs lg:max-h-none lg:w-72" aria-label="Viewer controls">
+        {studyQuery.data && <StudyQaPanel study={studyQuery.data} />}
         <h2 className="text-sm font-semibold">Viewer controls</h2>
       {/* Interactive Viewer & W/L Toolbar (slice viewer only; the advanced panel has its own controls) */}
       <div className={`flex flex-col items-stretch gap-3 ${viewerMode === 'advanced' ? 'hidden' : ''}`}>

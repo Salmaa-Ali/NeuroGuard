@@ -1,23 +1,25 @@
 import { ErrorState } from '@/components/ErrorState'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useQaSummary } from './api'
-import { FLAGGED_TEXT, QA_STATUS_META, formatDate } from './qa'
+import { FLAGGED_TEXT, NO_QA_BEFORE_SCAN, QA_STATUS_META, formatDate } from './qa'
 import { QaStatusBadge, ResultBadge, RiskScore } from './QaStatusBadge'
 
 /**
  * Read-only QA panel for one scanner (calls GET /api/scanners/{id}/qa-summary).
- * Exported for the Phase 3 DICOM viewer's equipment panel. A flagged status is a prompt for review only:
- * it never blocks, invalidates or changes any study or report.
+ * With {@code asOf} (a scan date) it shows the status on that day, otherwise today's. A flagged status is a
+ * prompt for review only: it never blocks, invalidates or changes any study or report.
  */
-export function ScannerQaPanel({ scannerId }: { scannerId: string }) {
-  const summary = useQaSummary(scannerId)
+export function ScannerQaPanel({ scannerId, asOf }: { scannerId: string; asOf?: string | null }) {
+  const summary = useQaSummary(scannerId, asOf)
 
   return (
     <section
       aria-label="Scanner QA status"
-      className="rounded-2xl border border-border bg-card p-5 shadow-card"
+      className="shrink-0 rounded-2xl border border-border bg-card p-4 shadow-card"
     >
-      <h2 className="text-sm font-semibold">Scanner QA</h2>
+      <h2 className="text-sm font-semibold">
+        {asOf ? `Scanner QA on scan date (${formatDate(asOf)})` : 'Scanner QA today'}
+      </h2>
       {summary.isPending ? (
         <div className="mt-3 space-y-2">
           <Skeleton className="h-5 w-40" />
@@ -35,7 +37,11 @@ export function ScannerQaPanel({ scannerId }: { scannerId: string }) {
           </dd>
           <dt className="text-muted-foreground">QA status</dt>
           <dd>
-            <QaStatusBadge status={summary.data.qaStatus} />
+            {asOf && summary.data.qaStatus === 'NEVER_CALIBRATED' ? (
+              NO_QA_BEFORE_SCAN
+            ) : (
+              <QaStatusBadge status={summary.data.qaStatus} />
+            )}
           </dd>
           <dt className="text-muted-foreground">Last QA</dt>
           <dd className="flex items-center gap-2">

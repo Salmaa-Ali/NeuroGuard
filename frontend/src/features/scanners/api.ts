@@ -69,10 +69,15 @@ export function useCalibration(sessionId: string | null) {
 }
 
 /** Compact read-only status used by <ScannerQaPanel> (and the Phase 3 viewer). */
-export function useQaSummary(scannerId: string) {
+export function useQaSummary(scannerId: string, asOf?: string | null) {
   return useQuery({
-    queryKey: [...KEY, 'qa-summary', scannerId],
-    queryFn: async () => (await api.get<QaSummary>(`/api/scanners/${scannerId}/qa-summary`)).data,
+    queryKey: [...KEY, 'qa-summary', scannerId, asOf ?? 'today'],
+    queryFn: async () =>
+      (
+        await api.get<QaSummary>(`/api/scanners/${scannerId}/qa-summary`, {
+          params: asOf ? { asOf } : undefined,
+        })
+      ).data,
     retry: false,
   })
 }

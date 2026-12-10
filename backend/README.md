@@ -136,6 +136,14 @@ changes any patient study or report. The risk score is **indicative**, not a saf
   "Placeholder: confirm with medical physicist"), used until the team decides on real tolerances.
   They are not for clinical use.
 
+### QA status next to a study
+- `GET /api/scanners/{id}/qa-summary?asOf=YYYY-MM-DD` gives the status **on that date**. Only sessions performed up
+  to the end of that day (UTC) count. Without `asOf` it gives today's status.
+- The image viewer and the Reports page pass the DICOM StudyDate as `asOf`. A study is linked to a scanner on upload,
+  by device serial number or else station name; otherwise the screens say "Scanner unverified".
+- It only informs. A flagged status never blocks viewing, reporting or signing.
+- Limit: only the date is used, so a session performed later on the scan day also counts.
+
 ## MRI orders
 - A neurologist creates an order with `POST /api/mri-orders` and a body of `{ appointmentId, indication }`.
   The response is **201 Created** with the full order.
