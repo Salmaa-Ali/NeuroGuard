@@ -8,12 +8,17 @@ a rule, change it here in the same PR as the code.
 | Resource | Admin | Neurologist | Radiologist | MRI tech | Biomed eng | Billing clerk | Patient |
 |---|---|---|---|---|---|---|---|
 | Staff accounts | RW | - | - | - | - | - | - |
-| Patient profile & history | - | RW | R | R | - | R | own RW |
+| Patient demographics | - | R | R | R | - | R | own RW |
+| Neurology history | - | RW | R | R | - | R | own R |
 | Appointments | R | RW | R | R | - | R | own R |
 | MRI orders | - | RW | R | R + status update | - | - | own R |
 | Diagnoses, treatment plans, prescriptions | - | RW | R | - | - | - | own R |
 | Invoices & payments | R | - | - | - | - | RW | own R + pay |
 | Scanners & calibration | R | R | R | R | RW | - | - |
+| Verified DICOM studies & images | - | R | RW* | RW* | - | - | own R |
+| DICOM upload & reconciliation | - | - | RW | RW | - | - | - |
+| CDSS | - | RW | RW | - | - | - | - |
+| Radiology reports | - | R | RW | - | - | - | own signed R |
 | Audit log | R | - | - | - | - | - | - |
 | ICD-10 codes (reference data) | R | R | R | R | R | R | - |
 | Service catalogue (billable services) | R | R | R | R | R | RW | - |
@@ -64,6 +69,8 @@ Tokens with inconsistent claims (e.g. `CLINICAL_STAFF` without `perm_scope`) are
 | `GET /api/me` | Any authenticated user (own identity) |
 | `POST/GET /api/admin/staff`, `GET /api/admin/staff/{id}`, `PATCH /api/admin/staff/{id}/role` | Admin only |
 | `GET /api/patients/{patientId}` | Neurologist, Radiologist, MRI tech, Billing clerk, or the patient (own) |
+| `PUT /api/patients/{patientId}/profile` | Patient only, own record; updates name, date of birth, and phone (`Authz.PATIENT_PROFILE_WRITE_SELF`) |
+| `PUT /api/patients/{patientId}/clinical-history` | Neurologist only; updates clinician-managed neurology history (`Authz.PATIENT_HISTORY_WRITE`) |
 | `GET /api/icd10?q=`, `GET /api/icd10/{code}` | Any staff (`Authz.ANY_STAFF`); patients 403 |
 | `POST /api/patients/{patientId}/diagnoses` | Neurologist (`Authz.CLINICAL_WRITE`) |
 | `GET /api/patients/{patientId}/diagnoses` | Neurologist, Radiologist, or the patient (own) (`Authz.CLINICAL_READ_BY_PATIENT`) |
@@ -94,6 +101,8 @@ Tokens with inconsistent claims (e.g. `CLINICAL_STAFF` without `perm_scope`) are
 
 Scanner QA rule: a FAILED or OVERDUE QA status is shown as "Flagged for review". It is a prompt for review
 only and never blocks, invalidates or changes any patient study or report.
+
+`*` Radiologist and MRI technologist can upload/reconcile and read verified DICOM studies. Neurologist has read access only. Patient reads only their own verified studies. Patients can update only their own name, date of birth, and phone; login email, patient number, and clinical history are excluded from that endpoint. Only Neurologists can update the clinician-managed neurology history. Admin report-read access is intentionally not granted; reports are clinical records. `R` on the report row means Neurologist reads all permitted reports, Radiologist reads/writes, and Patient reads own signed reports.
 
 In the frontend, scanner pages open for every reader (`ACCESS.scannersRead`), but the sidebar entry
 "Scanners & QA" is only shown to the Biomedical engineer and Admin (`ACCESS.scanners`, via `navAccess`).

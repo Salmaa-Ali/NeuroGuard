@@ -8,7 +8,7 @@ export function ProfilePage() {
   return (
     <>
       <PageHeader title="My profile" description="Your personal details on record." />
-      {user && <PatientDetails patientId={user.id} />}
+      {user && <PatientDetails patientId={user.id} canEditOwnProfile />}
     </>
   )
 }

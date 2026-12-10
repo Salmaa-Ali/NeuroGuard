@@ -40,11 +40,11 @@ export const ACCESS = {
   appointments: { scopes: ['NEUROLOGIST', 'RADIOLOGIST', 'MRI_TECHNOLOGIST', 'BILLING_CLERK'] },
   mriOrders: { roles: ['PATIENT'], scopes: ['NEUROLOGIST', 'RADIOLOGIST', 'MRI_TECHNOLOGIST'] },
   clinical: { scopes: ['NEUROLOGIST'] },
-  studies: { scopes: ['RADIOLOGIST'] },
-  /** Route access for /studies and /studies/:studyUid/viewer (matches Authz.DICOM_READ). */
+  studies: { scopes: ['RADIOLOGIST', 'NEUROLOGIST', 'MRI_TECHNOLOGIST'] },
+  /** Clinical route access. Patient study listings are available separately without the clinical viewer. */
   studiesRead: { scopes: ['RADIOLOGIST', 'NEUROLOGIST', 'MRI_TECHNOLOGIST'] },
-  dicomUpload: { scopes: ['MRI_TECHNOLOGIST'] },
-  reports: { roles: ['ADMIN'], scopes: ['RADIOLOGIST'] },
+  dicomUpload: { scopes: ['MRI_TECHNOLOGIST', 'RADIOLOGIST'] },
+  reports: { scopes: ['RADIOLOGIST', 'NEUROLOGIST'] },
   /** Sidebar entry "Scanners & QA": biomedical engineer and admin. */
   scanners: { roles: ['ADMIN'], scopes: ['BIOMEDICAL_ENGINEER'] },
   cdss: {
@@ -88,6 +88,7 @@ export const AREAS: NavItem[] = [
   { label: 'MRI orders', to: '/mri-orders', access: ACCESS.mriOrders },
   { label: 'MRI studies / Viewer', to: '/studies', access: ACCESS.studies },
   { label: 'DICOM upload', to: '/dicom-upload', access: ACCESS.dicomUpload },
+  { label: 'My MRI studies', to: '/my/studies', access: ACCESS.patient },
   { label: 'Clinical', to: '/clinical', access: ACCESS.clinical },
   { label: 'My prescriptions', to: '/my/prescriptions', access: ACCESS.patient },
   { label: 'Reports', to: '/reports', access: ACCESS.reports },

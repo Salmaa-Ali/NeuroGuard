@@ -31,9 +31,11 @@ function sequenceBadgeClass(seq: string) {
 function SeriesTable({
   study,
   series,
+  allowViewer,
 }: {
   study: DicomStudyRecord
   series: DicomSeriesRecord[]
+  allowViewer: boolean
 }) {
   if (series.length === 0) {
     return <p className="text-sm text-muted-foreground">No series found in this study.</p>
@@ -50,7 +52,7 @@ function SeriesTable({
             <th className="px-3 py-2">Slices</th>
             <th className="px-3 py-2">Thickness</th>
             <th className="px-3 py-2">TR / TE (ms)</th>
-            <th className="px-3 py-2 text-right">Action</th>
+            {allowViewer && <th className="px-3 py-2 text-right">Action</th>}
           </tr>
         </thead>
         <tbody className="divide-y">
@@ -74,14 +76,16 @@ function SeriesTable({
                   ? `${s.repetitionTime ?? '—'} / ${s.echoTime ?? '—'}`
                   : '—'}
               </td>
-              <td className="px-3 py-2 text-right">
-                <Link
-                  to={`/studies/${encodeURIComponent(study.studyInstanceUid)}/viewer?seriesId=${encodeURIComponent(s.id)}`}
-                  className="inline-flex items-center justify-center rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90"
-                >
-                  Open in viewer
-                </Link>
-              </td>
+              {allowViewer && (
+                <td className="px-3 py-2 text-right">
+                  <Link
+                    to={`/studies/${encodeURIComponent(study.studyInstanceUid)}/viewer?seriesId=${encodeURIComponent(s.id)}`}
+                    className="inline-flex items-center justify-center rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90"
+                  >
+                    Open in viewer
+                  </Link>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
@@ -90,11 +94,13 @@ function SeriesTable({
   )
 }
 
-export function StudiesPage() {
+export function StudiesPage({ patientMode = false }: { patientMode?: boolean }) {
   const { user } = useAuth()
   const canRunCdss = isAllowed(user, ACCESS.cdss)
   const [search, setSearch] = useState('')
-  const studiesQuery = useDicomStudies()
+  const studiesQuery = useDicomStudies(
+    patientMode && user?.id ? { patientId: user.id } : undefined,
+  )
 
   const filteredStudies = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -114,20 +120,26 @@ export function StudiesPage() {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Imaging"
-        title="DICOM series browser"
-        description="Browse verified MRI studies, inspect detected sequences (T1, T2, FLAIR, T1+C) and acquisition parameters, and open series in the viewer."
+        title={patientMode ? 'My MRI studies' : 'DICOM series browser'}
+        description={
+          patientMode
+            ? 'View your verified MRI studies and open an image series.'
+            : 'Browse verified MRI studies, inspect detected sequences (T1, T2, FLAIR, T1+C) and acquisition parameters, and open series in the viewer.'
+        }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Filter by patient name, patient #, accession #, or sequence..."
-          className="max-w-md"
-        />
-      </div>
+      {!patientMode && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Filter by patient name, patient #, accession #, or sequence..."
+            className="max-w-md"
+          />
+        </div>
+      )}
 
-      <DataCard title="Available MRI studies">
+      <DataCard title={patientMode ? 'Your verified studies' : 'Available MRI studies'}>
         {studiesQuery.isPending ? (
           <p className="p-5 text-sm">Loading MRI studies...</p>
         ) : studiesQuery.isError ? (
@@ -140,14 +152,16 @@ export function StudiesPage() {
               <div key={study.id} className="space-y-4 rounded-xl border p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h3 className="text-base font-semibold">
-                      {study.patientName || 'Unknown patient'}{' '}
-                      {study.patientNumber ? (
-                        <span className="text-sm font-normal text-muted-foreground">
-                          ({study.patientNumber})
-                        </span>
-                      ) : null}
-                    </h3>
+                    {!patientMode && (
+                      <h3 className="text-base font-semibold">
+                        {study.patientName || 'Unknown patient'}{' '}
+                        {study.patientNumber ? (
+                          <span className="text-sm font-normal text-muted-foreground">
+                            ({study.patientNumber})
+                          </span>
+                        ) : null}
+                      </h3>
+                    )}
                     <p className="text-xs text-muted-foreground">
                       Accession: {study.accessionNumber || '—'} · Study:{' '}
                       {study.studyDescription || 'Brain MRI'} · Date: {study.studyDate || '—'} ·{' '}
@@ -170,7 +184,7 @@ export function StudiesPage() {
                   </div>
                 </div>
 
-                <SeriesTable study={study} series={study.series} />
+                <SeriesTable study={study} series={study.series} allowViewer={!patientMode} />
               </div>
             ))}
           </div>

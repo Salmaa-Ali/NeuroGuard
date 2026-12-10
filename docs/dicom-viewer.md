@@ -84,12 +84,13 @@ This document summarizes what has been implemented in the NeuroGuard DICOM modul
 
 | UI Route / Menu Item | Who Sees It in Sidebar & Can Open Route |
 |---|---|
-| **DICOM upload & reconciliation** (`/dicom-upload`) | `MRI_TECHNOLOGIST` |
-| **MRI studies / Viewer** (`/studies`, `/studies/:studyUid/viewer`) | `RADIOLOGIST` |
+| **DICOM upload & reconciliation** (`/dicom-upload`) | `MRI_TECHNOLOGIST`, `RADIOLOGIST` |
+| **MRI studies / Viewer** (`/studies`, `/studies/:studyUid/viewer`) | `NEUROLOGIST`, `RADIOLOGIST`, `MRI_TECHNOLOGIST` |
+| **My MRI studies** (`/my/studies`) | `PATIENT` (own verified study metadata only; no clinical viewer route) |
 | **MRI orders** (`/mri-orders`) | `NEUROLOGIST`, `RADIOLOGIST`, `MRI_TECHNOLOGIST`, `PATIENT` |
 | **CDSS** (`/mri-orders/:orderId/cdss`) | `NEUROLOGIST`, `RADIOLOGIST` |
 
-> **Note:** In the backend, `RADIOLOGIST`, `NEUROLOGIST`, and `MRI_TECHNOLOGIST` can all read verified DICOM endpoints, while in the frontend sidebar **DICOM upload** is shown to `MRI_TECHNOLOGIST` and **MRI studies / Viewer** is shown to `RADIOLOGIST` (matching `docs/permissions.md`).
+> The frontend menu and routes now expose the existing backend workflows: neurologists, radiologists, and MRI technologists can browse studies; radiologists and MRI technologists can upload/reconcile; patients get a separate own-studies page. Backend ownership checks remain the security boundary.
 
 ---
 

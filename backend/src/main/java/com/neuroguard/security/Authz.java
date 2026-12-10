@@ -61,6 +61,14 @@ public final class Authz {
             "(hasRole('CLINICAL_STAFF') and @access.hasAnyScope('NEUROLOGIST','RADIOLOGIST','MRI_TECHNOLOGIST','BILLING_CLERK'))"
                     + " or @access.isSelf(#patientId)";
 
+    /** A patient may update only their own demographic profile through the restricted profile DTO. */
+    public static final String PATIENT_PROFILE_WRITE_SELF =
+            "hasRole('PATIENT') and @access.isSelf(#patientId)";
+
+    /** Neurologist-only write access to the clinician-managed neurology history field. */
+    public static final String PATIENT_HISTORY_WRITE =
+            "hasRole('CLINICAL_STAFF') and @access.hasAnyScope('NEUROLOGIST')";
+
     /** Patient list & lookup by patient_number: clinical staff scopes allowed to read patient profiles. */
     public static final String PATIENT_LIST =
             "hasRole('CLINICAL_STAFF') and @access.hasAnyScope('NEUROLOGIST','RADIOLOGIST','MRI_TECHNOLOGIST','BILLING_CLERK')";
@@ -104,12 +112,12 @@ public final class Authz {
     public static final String EMR_READ =
             "hasRole('CLINICAL_STAFF') and @access.hasAnyScope('NEUROLOGIST','RADIOLOGIST')";
 
-    /** Radiology reports: Radiologist writes/signs; Radiologist, Neurologist, Admin read all; Patient reads own signed. */
+    /** Radiology reports: Radiologist writes/signs; Radiologist and Neurologist read all; Patient reads own signed. */
     public static final String REPORT_WRITE =
             "hasRole('CLINICAL_STAFF') and @access.hasAnyScope('RADIOLOGIST')";
 
     public static final String REPORT_READ_ALL =
-            "hasRole('ADMIN') or (hasRole('CLINICAL_STAFF') and @access.hasAnyScope('RADIOLOGIST','NEUROLOGIST'))";
+            "hasRole('CLINICAL_STAFF') and @access.hasAnyScope('RADIOLOGIST','NEUROLOGIST')";
 
     public static final String REPORT_READ_BY_PATIENT =
             REPORT_READ_ALL + " or @access.isSelf(#patientId)";

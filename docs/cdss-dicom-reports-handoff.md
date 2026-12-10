@@ -65,7 +65,7 @@ Because ResNet50 accepts 2D `224×224` RGB images while clinical MRI DICOMs are 
     - `POST /api/reports` — Radiologist creates a `DRAFT` report on an `ACQUIRED` or `REPORTED` MRI order (`AuditAction.REPORT_CREATED`).
     - `PUT /api/reports/{id}` — Radiologist edits a `DRAFT` report (signed reports are immutable).
     - `POST /api/reports/{id}/sign` — Radiologist signs the report (`SIGNED`), transitions `ACQUIRED` order → `REPORTED`, records `AuditAction.REPORT_SIGNED`, and publishes `ReportSignedEvent`.
-    - `GET /api/reports`, `GET /api/reports/{id}`, `GET /api/patients/{patientId}/reports` — Radiologist, Neurologist, and Admin can read reports; Patients can only read their own `SIGNED` reports.
+    - `GET /api/reports`, `GET /api/reports/{id}`, `GET /api/patients/{patientId}/reports` — Radiologist and Neurologist can read clinical reports; Patients can only read their own `SIGNED` reports. Admin has no report access under the least-privilege policy.
 - **HL7 `ORU^R01` Integration:**
   - [Hl7EventListener.java](file:///c:/Users/pc/Downloads/final/Neuro/backend/src/main/java/com/neuroguard/hl7/service/Hl7EventListener.java) listens to `ReportSignedEvent` (`AFTER_COMMIT`, `@Async`) and calls `Hl7DispatchService.sendOruR01(reportId)`.
   - [Hl7DispatchService.java](file:///c:/Users/pc/Downloads/final/Neuro/backend/src/main/java/com/neuroguard/hl7/service/Hl7DispatchService.java) builds the `ORU^R01` message via `Hl7MessageBuilder.buildOruR01(...)`, saves it in `hl7_message` (`ORU_R01`, linked `report_id`), and transmits it over MLLP to `emr-simulator`.
