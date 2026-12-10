@@ -32,9 +32,11 @@ function matchStatusBadge(status: PatientMatchStatus) {
 function ReconciliationCard({
   study,
   orders,
+  onReconciled,
 }: {
   study: DicomStudyRecord
   orders: { id: string; accessionNumber: string; patientName: string; indication: string | null; status: string }[]
+  onReconciled: (studyId: string) => void
 }) {
   const [selectedOrderId, setSelectedOrderId] = useState(study.orderId ?? '')
   const [notes, setNotes] = useState('')
@@ -56,6 +58,7 @@ function ReconciliationCard({
           notes: notes.trim() || undefined,
         },
       })
+      onReconciled(study.id)
     } catch (err) {
       setErrorMsg(toApiError(err).message)
     }
@@ -146,6 +149,7 @@ export function DicomUploadPage() {
   const [files, setFiles] = useState<File[]>([])
   const [selectedOrderId, setSelectedOrderId] = useState('')
   const [formError, setFormError] = useState('')
+  const [reconciledStudyIds, setReconciledStudyIds] = useState<Set<string>>(() => new Set())
 
   const ordersQuery = useMriOrders()
   const queueQuery = useReconciliationQueue()
@@ -249,7 +253,9 @@ export function DicomUploadPage() {
                 )}
               </div>
 
-              {uploadResult.studies.map((st) => (
+              {uploadResult.studies.map((st) => {
+                const status = reconciledStudyIds.has(st.id) ? 'RECONCILED' : st.patientMatchStatus
+                return (
                 <div key={st.id} className="rounded-md border bg-background p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
@@ -262,16 +268,17 @@ export function DicomUploadPage() {
                       </p>
                     </div>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${matchStatusBadge(st.patientMatchStatus)}`}
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${matchStatusBadge(status)}`}
                     >
-                      {st.patientMatchStatus}
+                      {status}
                     </span>
                   </div>
-                  {st.mismatchReason && (
+                  {st.mismatchReason && status !== 'RECONCILED' && (
                     <p className="mt-2 text-xs text-amber-800">{st.mismatchReason}</p>
                   )}
                 </div>
-              ))}
+                )
+              })}
 
               {uploadResult.errors.length > 0 && (
                 <div className="space-y-1 text-xs text-destructive">
@@ -296,7 +303,12 @@ export function DicomUploadPage() {
         ) : (
           <div className="space-y-4 p-5">
             {queueQuery.data.map((study) => (
-              <ReconciliationCard key={study.id} study={study} orders={activeOrders} />
+              <ReconciliationCard
+                key={study.id}
+                study={study}
+                orders={activeOrders}
+                onReconciled={(studyId) => setReconciledStudyIds((current) => new Set(current).add(studyId))}
+              />
             ))}
           </div>
         )}

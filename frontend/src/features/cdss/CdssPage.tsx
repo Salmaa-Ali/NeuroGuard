@@ -468,9 +468,7 @@ export function CdssPage() {
         </DataCard>
       )}
 
-      {/* PREVIOUS RESULTS */}
-
-      <DataCard title="Previous CDSS results">
+      <DataCard title="Latest CDSS result">
 
         {results.isPending ? (
           <p className="p-5 text-sm">
@@ -487,7 +485,7 @@ export function CdssPage() {
         ) : (
           <div className="space-y-4 p-5">
 
-            {results.data.map(result => (
+            {results.data.slice(0, 1).map(result => (
               <ResultCard
                 key={result.id}
                 result={result}
