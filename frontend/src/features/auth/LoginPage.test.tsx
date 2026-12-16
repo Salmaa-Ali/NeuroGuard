@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { clearSession } from '../../auth/session'
 import { API, apiError, defaultMe, server } from '../../test/server'
 import { loginResponse, renderApp } from '../../test/utils'
@@ -17,13 +17,14 @@ async function fillAndSubmit(email: string, password: string) {
 describe('LoginPage', () => {
   it('logs a staff member in and shows the dashboard with their name', async () => {
     server.use(
-      http.post(`${API}/api/auth/staff/login`, () => HttpResponse.json(loginResponse('ADMIN'))),
+      http.post(`${API}/api/auth/login`, () => HttpResponse.json(loginResponse('ADMIN'))),
       http.get(`${API}/api/me`, () => HttpResponse.json({ ...defaultMe, name: 'Ada Admin' })),
     )
     renderApp('/login')
     await fillAndSubmit('admin@example.com', 'secret-pass')
 
-    expect(await screen.findByRole('heading', { name: /Welcome, Ada Admin/ })).toBeInTheDocument()
+    // the greeting uses the first name
+    expect(await screen.findByRole('heading', { name: /Good \w+, Ada/ })).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Main' })).toHaveTextContent('Staff management')
     // the top bar shows the name, not the email
     expect(await screen.findByRole('banner')).toHaveTextContent('Ada Admin')
@@ -36,63 +37,36 @@ describe('LoginPage', () => {
     expect(screen.queryByRole('radio')).not.toBeInTheDocument()
   })
 
-  it('logs a patient in by falling back to the patient endpoint after the staff one says 401', async () => {
-    const calls: string[] = []
+  it('logs a patient in through the same single endpoint', async () => {
+    let sent: unknown
     server.use(
-      http.post(`${API}/api/auth/staff/login`, () => {
-        calls.push('staff')
-        return apiError(401, 'Invalid email or password')
-      }),
-      http.post(`${API}/api/auth/patient/login`, async ({ request }) => {
-        calls.push('patient')
-        expect(await request.json()).toEqual({ email: 'pat@example.com', password: 'secret-pass' })
+      http.post(`${API}/api/auth/login`, async ({ request }) => {
+        sent = await request.json()
         return HttpResponse.json(loginResponse('PATIENT'))
       }),
     )
     renderApp('/login')
-    await fillAndSubmit('pat@example.com', 'secret-pass')
+    await fillAndSubmit('Pat@Example.com', 'secret-pass')
 
-    expect(await screen.findByRole('heading', { name: /Welcome/ })).toBeInTheDocument()
-    expect(calls).toEqual(['staff', 'patient'])
+    expect(await screen.findByRole('heading', { name: /Good \w+/ })).toBeInTheDocument()
+    expect(sent).toEqual({ email: 'pat@example.com', password: 'secret-pass' })
     expect(screen.getByRole('navigation', { name: 'Main' })).toHaveTextContent('My profile')
   })
 
-  it('does not call the patient endpoint when the staff login succeeds', async () => {
-    const patientLogin = vi.fn()
+  it('shows a server error message and stays logged out', async () => {
     server.use(
-      http.post(`${API}/api/auth/staff/login`, () => HttpResponse.json(loginResponse('ADMIN'))),
-      http.post(`${API}/api/auth/patient/login`, () => {
-        patientLogin()
-        return HttpResponse.json(loginResponse('PATIENT'))
-      }),
-    )
-    renderApp('/login')
-    await fillAndSubmit('admin@example.com', 'secret-pass')
-
-    expect(await screen.findByRole('heading', { name: /Welcome/ })).toBeInTheDocument()
-    expect(patientLogin).not.toHaveBeenCalled()
-  })
-
-  it('stops after a non-401 staff error instead of trying the patient endpoint', async () => {
-    const patientLogin = vi.fn()
-    server.use(
-      http.post(`${API}/api/auth/staff/login`, () => apiError(500, 'An unexpected error occurred')),
-      http.post(`${API}/api/auth/patient/login`, () => {
-        patientLogin()
-        return HttpResponse.json(loginResponse('PATIENT'))
-      }),
+      http.post(`${API}/api/auth/login`, () => apiError(500, 'An unexpected error occurred')),
     )
     renderApp('/login')
     await fillAndSubmit('someone@example.com', 'secret-pass')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('An unexpected error occurred')
-    expect(patientLogin).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem('neuroguard.session')).toBeNull()
   })
 
-  it("shows the backend's message when both logins say 401, without treating it as an expired session", async () => {
+  it("shows the backend's message on a 401, without treating it as an expired session", async () => {
     server.use(
-      http.post(`${API}/api/auth/staff/login`, () => apiError(401, 'Invalid email or password')),
-      http.post(`${API}/api/auth/patient/login`, () => apiError(401, 'Invalid email or password')),
+      http.post(`${API}/api/auth/login`, () => apiError(401, 'Invalid email or password')),
     )
     renderApp('/login')
     await fillAndSubmit('admin@example.com', 'wrong-password')
@@ -102,26 +76,24 @@ describe('LoginPage', () => {
     expect(sessionStorage.getItem('neuroguard.session')).toBeNull()
   })
 
-  it('maps backend field errors onto the matching fields', async () => {
-    server.use(
-      http.post(`${API}/api/auth/staff/login`, () =>
-        apiError(400, 'Validation failed', [{ field: 'email', message: 'must be a valid email' }]),
-      ),
-    )
+  it("shows the backend's validation message", async () => {
+    server.use(http.post(`${API}/api/auth/login`, () => apiError(400, 'Validation failed')))
     renderApp('/login')
     await fillAndSubmit('someone@example.com', 'secret-pass')
 
-    const email = screen.getByLabelText('Email')
-    await vi.waitFor(() => expect(email).toHaveAccessibleDescription('must be a valid email'))
-    expect(email).toBeInvalid()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Validation failed')
   })
 
   it('validates required fields before calling the backend', async () => {
     renderApp('/login')
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Log in' }))
+    const user = userEvent.setup()
+    // the form reports one problem at a time
+    await user.click(screen.getByRole('button', { name: 'Log in' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Email is required')
 
-    expect(await screen.findByText('Email is required')).toBeInTheDocument()
-    expect(screen.getByText('Password is required')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Email'), 'someone@example.com')
+    await user.click(screen.getByRole('button', { name: 'Log in' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Password is required')
   })
 
   it('tells the user when the session expired', () => {
@@ -131,7 +103,7 @@ describe('LoginPage', () => {
   })
 
   it('shows a friendly message when the server cannot be reached', async () => {
-    server.use(http.post(`${API}/api/auth/staff/login`, () => HttpResponse.error()))
+    server.use(http.post(`${API}/api/auth/login`, () => HttpResponse.error()))
     renderApp('/login')
     await fillAndSubmit('admin@example.com', 'secret-pass')
     expect(await screen.findByRole('alert')).toHaveTextContent('Cannot reach the server')

@@ -235,7 +235,7 @@ describe('CDSS-A and CDSS-B pages', () => {
     await user.click(runBtn)
 
     expect((await screen.findAllByText('MENINGIOMA')).length).toBeGreaterThan(0)
-    expect(screen.getByText(/88\.50%/)).toBeInTheDocument()
+    expect(screen.getByText(/Model confidence: 88\.50%/)).toBeInTheDocument()
     expect(screen.getByText(/Slices evaluated: 5 \/ 24/)).toBeInTheDocument()
   })
 })

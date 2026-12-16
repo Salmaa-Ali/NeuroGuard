@@ -6,6 +6,7 @@ import { API, apiError, defaultMe, server } from './test/server'
 import { loginAs, renderApp, TEST_USER_ID } from './test/utils'
 
 const DENIED = "You don't have access to this page"
+const GREETING = /Good (morning|afternoon|evening)/
 
 const staffMember = (over: Record<string, unknown> = {}) => ({
   id: '22222222-2222-4222-8222-222222222222',
@@ -105,7 +106,7 @@ describe('session expiry', () => {
   it('logs out automatically when the token expires while the app is open', async () => {
     loginAs({ role: 'ADMIN', ttlMs: 500 })
     renderApp('/')
-    expect(await screen.findByRole('heading', { name: /Welcome/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: GREETING })).toBeInTheDocument()
     expect(
       await screen.findByText('Session expired. Please log in again.', {}, { timeout: 3000 }),
     ).toBeInTheDocument()
@@ -236,9 +237,9 @@ describe('staff management', () => {
     await screen.findByText('Existing Admin')
     await user.click(screen.getByRole('button', { name: 'Add staff' }))
     const dialog = await screen.findByRole('dialog', { name: 'Add staff' })
-    await user.type(within(dialog).getByLabelText('Full name'), 'Bill Clerk')
-    await user.type(within(dialog).getByLabelText('Email'), 'bill@example.com')
-    await user.type(within(dialog).getByLabelText('Temporary password'), 'longenough1')
+    await user.type(within(dialog).getByLabelText('name'), 'Bill Clerk')
+    await user.type(within(dialog).getByLabelText('email'), 'bill@example.com')
+    await user.type(within(dialog).getByLabelText('password'), 'longenough1')
     await user.selectOptions(within(dialog).getByLabelText('Permission scope'), 'BILLING_CLERK')
     await user.click(within(dialog).getByRole('button', { name: 'Add staff' }))
 
@@ -272,13 +273,12 @@ describe('staff management', () => {
     await user.click(await screen.findByRole('button', { name: 'Change role for Nora Neuro' }))
     const dialog = await screen.findByRole('dialog', { name: 'Change role' })
     await user.selectOptions(within(dialog).getByLabelText('Role'), 'ADMIN')
-    await user.click(within(dialog).getByRole('button', { name: 'Save role' }))
-    expect(
-      await within(dialog).findByText('Cannot demote the last remaining ADMIN'),
-    ).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Cannot demote the last remaining ADMIN')).toBeInTheDocument()
+    expect(dialog).toBeInTheDocument() // the dialog stays open so the admin can correct it
 
     refuse = false
-    await user.click(within(dialog).getByRole('button', { name: 'Save role' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Updated role for Nora Neuro')).toBeInTheDocument()
     expect(patch).toHaveBeenLastCalledWith({ baseRole: 'ADMIN', permissionScope: null })
   })
