@@ -48,3 +48,7 @@ icd10cm*.zip
 # EMR simulator database
 emr-simulator/.venv/
 emr-simulator/emr_simulator.db
+# Local DICOM test data (large; de-identified research scans, never commit)
+DICOM/
+derivatives/
+Participants.xlsx

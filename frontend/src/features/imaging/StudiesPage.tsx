@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/app/PageHeader'
 import { Input } from '@/components/ui/input'
 
 import { useDicomStudies, type DicomSeriesRecord, type DicomStudyRecord } from './api'
+import { findPriorStudy, formatStudyDate } from './viewer/compareStudy'
 
 function sequenceBadgeClass(seq: string) {
   switch (seq) {
@@ -148,7 +149,11 @@ export function StudiesPage({ patientMode = false }: { patientMode?: boolean }) 
           <EmptyState text="No verified MRI studies match your filter." />
         ) : (
           <div className="space-y-5 p-5">
-            {filteredStudies.map((study) => (
+            {filteredStudies.map((study) => {
+              // Search the full list, so a filter does not hide the patient's earlier study.
+              const prior = patientMode ? undefined : findPriorStudy(studiesQuery.data ?? [], study)
+              const firstSeries = study.series[0]
+              return (
               <div key={study.id} className="space-y-4 rounded-xl border p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -181,12 +186,22 @@ export function StudiesPage({ patientMode = false }: { patientMode?: boolean }) 
                         Run CDSS-A
                       </Link>
                     )}
+                    {prior && firstSeries && (
+                      <Link
+                        to={`/studies/${encodeURIComponent(study.studyInstanceUid)}/viewer?seriesId=${encodeURIComponent(firstSeries.id)}&compare=1&compareStudy=${encodeURIComponent(prior.studyInstanceUid)}`}
+                        title={`Open side by side with the study of ${formatStudyDate(prior.studyDate)}`}
+                        className="inline-flex items-center justify-center rounded-md border border-input bg-background px-3 py-1.5 text-xs font-medium hover:bg-accent"
+                      >
+                        Compare with prior ({formatStudyDate(prior.studyDate)})
+                      </Link>
+                    )}
                   </div>
                 </div>
 
                 <SeriesTable study={study} series={study.series} allowViewer={!patientMode} />
               </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </DataCard>
