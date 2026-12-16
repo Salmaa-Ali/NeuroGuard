@@ -14,6 +14,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { PageHeader } from '@/components/app/PageHeader'
+import { ErrorState } from '@/components/ErrorState'
 import { toApiError } from '@/api/errors'
 import {
   BASE_ROLES,
@@ -39,6 +40,9 @@ export function StaffPage() {
 
   const totalPages = Math.max(1, Math.ceil((list.data?.totalElements ?? 0) / size))
 
+  // the backend only sorts ascending
+  const ariaSort = (key: StaffSortBy) => (sortBy === key ? 'ascending' : undefined)
+
   const sortHead = (key: StaffSortBy, label: string) => (
     <button
       className={`font-medium cursor-pointer ${sortBy === key ? 'text-primary' : ''}`}
@@ -63,7 +67,7 @@ export function StaffPage() {
       {list.isPending ? (
         <p className="text-sm text-muted-foreground">Loading staff…</p>
       ) : list.isError ? (
-        <p className="text-sm text-destructive">{toApiError(list.error).message}</p>
+        <ErrorState error={list.error} onRetry={() => void list.refetch()} />
       ) : list.data.content.length === 0 ? (
         <div className="rounded-lg border border-dashed border-input bg-card px-6 py-12 text-center">
           <p className="font-medium">No staff accounts yet</p>
@@ -77,11 +81,11 @@ export function StaffPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{sortHead('name', 'Name')}</TableHead>
-                  <TableHead>{sortHead('email', 'Email')}</TableHead>
+                  <TableHead aria-sort={ariaSort('name')}>{sortHead('name', 'Name')}</TableHead>
+                  <TableHead aria-sort={ariaSort('email')}>{sortHead('email', 'Email')}</TableHead>
                   <TableHead>Role</TableHead>
                   <TableHead>Permission scope</TableHead>
-                  <TableHead>{sortHead('createdAt', 'Created')}</TableHead>
+                  <TableHead aria-sort={ariaSort('createdAt')}>{sortHead('createdAt', 'Created')}</TableHead>
                   <TableHead>Actions</TableHead>
                 </TableRow>
               </TableHeader>

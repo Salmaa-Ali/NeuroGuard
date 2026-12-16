@@ -67,6 +67,7 @@ describe('Radiology Reports pages', () => {
     const user = userEvent.setup()
 
     const select = await screen.findByRole('combobox')
+    await screen.findByRole('option', { name: /ACC-2026-000100/ }) // the orders load after the page
     await user.selectOptions(select, 'order-1')
     await user.type(screen.getByPlaceholderText('Describe MRI findings...'), 'Left frontal lesion')
     await user.click(screen.getByRole('button', { name: 'Create draft report' }))

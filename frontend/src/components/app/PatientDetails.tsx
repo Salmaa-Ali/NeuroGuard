@@ -5,6 +5,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { usePatient, useUpdateClinicalHistory, useUpdatePatientProfile } from '@/features/patients/api'
 import type { PatientSummary } from '@/api/types'
 import { isNotFound } from '@/api/errors'
+import { ErrorState } from '@/components/ErrorState'
 
 function Field({ label, value }: { label: string; value: string | null | undefined }) {
   return (
@@ -124,14 +125,7 @@ export function PatientDetails({
     if (isNotFound(error)) {
       return <p className="rounded-lg border border-border bg-card p-4 text-sm">Patient not found.</p>
     }
-    return (
-      <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-        {error instanceof Error ? error.message : 'Something went wrong.'}{' '}
-        <button className="underline" onClick={() => void refetch()}>
-          Retry
-        </button>
-      </div>
-    )
+    return <ErrorState error={error} onRetry={() => void refetch()} />
   }
   if (!data) return <p className="rounded-lg border border-border bg-card p-4 text-sm">Patient not found.</p>
 

@@ -63,6 +63,7 @@ describe('role-based navigation', () => {
     expect(labels(clinical('BILLING_CLERK'))).toEqual([
       'Dashboard',
       'Patients',
+      'Appointments',
       'Invoices',
       'Payments',
     ])
