@@ -203,6 +203,9 @@ public class DicomStudyService {
         for (DicomStudy other : studies.findByOrderIdOrderByCreatedAtDesc(order.getId())) {
             if (!other.getId().equals(study.getId())) {
                 other.setOrder(null);
+                other.setPatient(null);
+                other.setPatientMatchStatus(PatientMatchStatus.UNMATCHED);
+                other.setMismatchReason("Replaced by reconciled study on order " + order.getAccessionNumber());
                 studies.save(other);
             }
         }

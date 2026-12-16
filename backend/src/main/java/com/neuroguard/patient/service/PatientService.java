@@ -4,12 +4,14 @@ import com.neuroguard.audit.AuditAction;
 import com.neuroguard.audit.service.AuditService;
 import com.neuroguard.common.PageResponse;
 import com.neuroguard.common.ResourceNotFoundException;
+import com.neuroguard.hl7.event.PatientProfileUpdatedEvent;
 import com.neuroguard.patient.dto.PatientSummary;
 import com.neuroguard.patient.dto.UpdateClinicalHistoryRequest;
 import com.neuroguard.patient.dto.UpdatePatientProfileRequest;
 import com.neuroguard.patient.entity.Patient;
 import com.neuroguard.patient.repository.PatientRepository;
 import com.neuroguard.security.CurrentUser;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -24,10 +26,13 @@ public class PatientService {
 
     private final PatientRepository patientRepository;
     private final AuditService auditService;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public PatientService(PatientRepository patientRepository, AuditService auditService) {
+    public PatientService(PatientRepository patientRepository, AuditService auditService,
+                          ApplicationEventPublisher eventPublisher) {
         this.patientRepository = patientRepository;
         this.auditService = auditService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -66,6 +71,7 @@ public class PatientService {
         CurrentUser actor = CurrentUser.require();
         auditService.record(actor.actorType(), actor.id(), AuditAction.PATIENT_PROFILE_UPDATED,
                 "PATIENT", patient.getId());
+        eventPublisher.publishEvent(new PatientProfileUpdatedEvent(patient.getId()));
         return PatientSummary.from(patient);
     }
 

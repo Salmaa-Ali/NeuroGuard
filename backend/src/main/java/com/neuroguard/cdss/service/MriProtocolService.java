@@ -19,11 +19,24 @@ import com.neuroguard.common.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
 public class MriProtocolService {
     private static final String RULE_VERSION = "MRI_PROTOCOL_RULES_V1";
+    private static final Pattern TUMOUR_PATTERN =
+            Pattern.compile("\\b(?:tumours?|tumors?|mass(?:es)?|neoplasms?)\\b");
+    private static final Pattern STROKE_PATTERN =
+            Pattern.compile("\\b(?:strokes?|tia|isch(?:a)?emi\\w*)\\b");
+    private static final Pattern MS_PATTERN =
+            Pattern.compile("\\b(?:multiple\\s+sclerosis|ms|demyelinat\\w*)\\b|(?<!\\w)m\\.s\\.(?!\\w)");
+    private static final Pattern EPILEPSY_PATTERN =
+            Pattern.compile("\\b(?:epilep\\w*|seizures?)\\b");
+    private static final Pattern T1_TOKEN_PATTERN =
+            Pattern.compile("(?:^|[^A-Z0-9]|(?:3D|AX|SAG|COR))T1(?![0-9])");
+    private static final Pattern T2_TOKEN_PATTERN =
+            Pattern.compile("(?:^|[^A-Z0-9]|(?:3D|AX|SAG|COR))T2(?![0-9])");
     private final MriOrderRepository orders;
     private final DicomStudyRepository dicomStudies;
     private final DicomSeriesRepository dicomSeries;
@@ -82,16 +95,13 @@ public class MriProtocolService {
         String category;
         List<String> mandatory;
         List<String> recommended;
-        if (containsAny(indication, "tumour", "tumor", "mass", "neoplasm")) {
+        if (TUMOUR_PATTERN.matcher(indication).find()) {
             category="BRAIN_TUMOUR_MASS"; mandatory=List.of("T1","T2","FLAIR","T1+C"); recommended=List.of("DWI");
-        } else if (containsAny(indication, "stroke", "tia", "ischemi")) {
+        } else if (STROKE_PATTERN.matcher(indication).find()) {
             category="ACUTE_STROKE_TIA"; mandatory=List.of("DWI","FLAIR","T2*/SWI"); recommended=List.of("MRA");
-        } else if (
-            containsAny(indication, "multiple sclerosis", "m.s.")
-            || indication.matches(".*\\bms\\b.*")
-        ) {
+        } else if (MS_PATTERN.matcher(indication).find()) {
             category="MULTIPLE_SCLEROSIS"; mandatory=List.of("T2","FLAIR","T1+C"); recommended=List.of("T1");
-        } else if (containsAny(indication, "epilepsy", "seizure")) {
+        } else if (EPILEPSY_PATTERN.matcher(indication).find()) {
             category="EPILEPSY_SEIZURE"; mandatory=List.of("T1 (3D)","T2","FLAIR"); recommended=List.of("SWI");
         } else {
             category="HEADACHE_ROUTINE"; mandatory=List.of("T1","T2","FLAIR"); recommended=List.of("DWI");
@@ -164,16 +174,19 @@ public class MriProtocolService {
     }
 
     private static String normalize(String s) {
-        String v=s.toUpperCase(Locale.ROOT).replace(" ", "").replace("_","").replace("-","");
+        String spaced = s.toUpperCase(Locale.ROOT).replace("_", " ").replace("-", " ");
+        String v = spaced.replace(" ", "");
         if (v.contains("FLAIR")) return "FLAIR";
         if (v.contains("SWI") || v.contains("T2STAR") || v.contains("T2*")) return "T2*/SWI";
         if (v.contains("DWI") || v.contains("DIFFUSION")) return "DWI";
         if (v.contains("MRA") || v.contains("ANGIO")) return "MRA";
-        if (v.contains("T1") && (v.contains("POST") || v.contains("CONTRAST") || v.contains("+C")
-                || v.equals("T1C") || v.contains("T1CE") || v.contains("GAD"))) return "T1+C";
-        if (v.contains("T1") && (v.contains("3D") || v.contains("MPRAGE"))) return "T1(3D)";
-        if (v.contains("T1")) return "T1";
-        if (v.contains("T2")) return "T2";
+        if (T1_TOKEN_PATTERN.matcher(spaced).find()) {
+            if (v.contains("POST") || v.contains("CONTRAST") || v.contains("+C") || v.contains("C+")
+                    || v.equals("T1C") || v.contains("T1CE") || v.contains("GAD")) return "T1+C";
+            if (v.contains("3D") || v.contains("MPRAGE")) return "T1(3D)";
+            return "T1";
+        }
+        if (T2_TOKEN_PATTERN.matcher(spaced).find()) return "T2";
         return v;
     }
     private static boolean hasSequence(Set<String> available, String required) {
@@ -181,8 +194,5 @@ public class MriProtocolService {
         if (r.equals("T1(3D)")) return available.contains(r) || available.contains("T1");
         if (r.equals("T2*/SWI")) return available.contains(r);
         return available.contains(r);
-    }
-    private static boolean containsAny(String s, String... terms) {
-        return Arrays.stream(terms).anyMatch(s::contains);
     }
 }

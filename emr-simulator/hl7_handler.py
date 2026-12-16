@@ -38,6 +38,34 @@ def _format_name(xpn_value: str) -> str:
     return parts[0] if parts else ""
 
 
+def _format_ndl_name(ndl_value: str) -> str:
+    """Format NDL.1 (CNN: ID&Family&Given) or fallback XCN/XPN name."""
+    if not ndl_value:
+        return ""
+    first_comp = ndl_value.split("^")[0].strip()
+    if "&" in first_comp:
+        subparts = [p.strip() for p in first_comp.split("&")]
+        family = subparts[1] if len(subparts) > 1 else ""
+        given = subparts[2] if len(subparts) > 2 else ""
+        if given and family:
+            return f"{given} {family}"
+        return family or given or (subparts[0] if subparts else "")
+    return _format_name(ndl_value)
+
+
+def _unescape_hl7_text(value: str) -> str:
+    if not value:
+        return ""
+    return (
+        value.replace("\\F\\", "|")
+        .replace("\\S\\", "^")
+        .replace("\\T\\", "&")
+        .replace("\\R\\", "~")
+        .replace("\\.br\\", "\n")
+        .replace("\\E\\", "\\")
+    )
+
+
 def build_ack(control_id: str, ack_code: str, trigger_event: str = "", text: str = "") -> str:
     ack = Message("ACK", version="2.5.1")
     ack.msh.msh_3 = "EMR_SIMULATOR"
@@ -81,10 +109,11 @@ def handle_hl7_message(raw_message: str) -> str:
         if not patient_number:
             raise ValueError("Missing PID-3 patient number")
 
+        full_name = _format_name(_val(pid, "pid_5"))
+        dob = _val(pid, "pid_7")
+        phone = _first_component(_val(pid, "pid_13"))
+
         if msg_type_str == "ADT^A04":
-            full_name = _format_name(_val(pid, "pid_5"))
-            dob = _val(pid, "pid_7")
-            phone = _first_component(_val(pid, "pid_13"))
             pv1 = _get_first(msg, "PV1")
             patient_class = _val(pv1, "pv1_2") or "O"
             database.upsert_patient(patient_number, full_name, dob, phone, patient_class)
@@ -104,6 +133,7 @@ def handle_hl7_message(raw_message: str) -> str:
             staff_name = _format_name(_val(aip, "aip_3"))
             if not appointment_id:
                 raise ValueError("Missing SCH-1 appointment ID")
+            database.ensure_patient(patient_number, full_name, dob, phone)
             database.upsert_appointment(
                 appointment_id, patient_number, reason, duration, scheduled_time, staff_name
             )
@@ -119,6 +149,7 @@ def handle_hl7_message(raw_message: str) -> str:
             indication = _val(obr, "obr_13") or _first_component(_val(obr, "obr_31"))
             if not order_id:
                 raise ValueError("Missing ORC-2 order ID")
+            database.ensure_patient(patient_number, full_name, dob, phone)
             database.upsert_order(order_id, patient_number, accession_number, procedure_code, indication)
 
         elif msg_type_str == "ORU^R01":
@@ -127,18 +158,19 @@ def handle_hl7_message(raw_message: str) -> str:
             if obr is None:
                 raise ValueError("Missing OBR segment for ORU^R01")
             accession_number = _first_component(_val(obr, "obr_3"))
-            radiologist = _format_name(_val(obr, "obr_32")) or _format_name(_val(obr, "obr_16"))
+            radiologist = _format_ndl_name(_val(obr, "obr_32")) or _format_name(_val(obr, "obr_16"))
             findings_parts = []
             icd10_code = ""
             for obx in obx_list:
                 obx_3 = _first_component(_val(obx, "obx_3")).upper()
                 obx_5 = _val(obx, "obx_5")
                 if "ICD" in obx_3:
-                    icd10_code = _first_component(obx_5)
+                    icd10_code = _first_component(_unescape_hl7_text(obx_5))
                 elif obx_5:
-                    findings_parts.append(obx_5)
+                    findings_parts.append(_unescape_hl7_text(obx_5))
             if not accession_number:
                 raise ValueError("Missing OBR-3 accession number")
+            database.ensure_patient(patient_number, full_name, dob, phone)
             database.upsert_report(
                 accession_number, patient_number, radiologist, "\n".join(findings_parts), icd10_code
             )

@@ -16,6 +16,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Component
@@ -135,22 +137,32 @@ public class Hl7MessageBuilder {
             obr.getSetIDOBR().setValue("1");
             obr.getFillerOrderNumber().getEntityIdentifier().setValue(accessionNumber);
             obr.getUniversalServiceIdentifier().getIdentifier().setValue("MRI_BRAIN");
-            if (radiologistName != null) {
-                obr.getPrincipalResultInterpreter().getNdl1_Name().getFamilyName().setValue(radiologistName);
+            if (radiologistName != null && !radiologistName.isBlank()) {
+                var interpreterName = obr.getPrincipalResultInterpreter().getNdl1_Name();
+                setName(interpreterName.getFamilyName(), interpreterName.getGivenName(), radiologistName);
             }
 
-            var obxFindings = orderObs.getOBSERVATION(0).getOBX();
-            obxFindings.getSetIDOBX().setValue("1");
-            obxFindings.getValueType().setValue("TX");
-            obxFindings.getObservationIdentifier().getIdentifier().setValue("FINDINGS");
-            obxFindings.getObservationValue(0).parse(findings != null ? findings : "");
+            List<String> findingLines = splitLines(findings);
+            int obxIndex = 0;
+            for (String line : findingLines) {
+                var obxFindings = orderObs.getOBSERVATION(obxIndex).getOBX();
+                obxFindings.getSetIDOBX().setValue(String.valueOf(obxIndex + 1));
+                obxFindings.getValueType().setValue("TX");
+                obxFindings.getObservationIdentifier().getIdentifier().setValue("FINDINGS");
+                var tx = new ca.uhn.hl7v2.model.v251.datatype.TX(msg);
+                tx.setValue(line);
+                obxFindings.getObservationValue(0).setData(tx);
+                obxIndex++;
+            }
 
             if (icd10Code != null && !icd10Code.isBlank()) {
-                var obxIcd = orderObs.getOBSERVATION(1).getOBX();
-                obxIcd.getSetIDOBX().setValue("2");
+                var obxIcd = orderObs.getOBSERVATION(obxIndex).getOBX();
+                obxIcd.getSetIDOBX().setValue(String.valueOf(obxIndex + 1));
                 obxIcd.getValueType().setValue("CE");
                 obxIcd.getObservationIdentifier().getIdentifier().setValue("ICD10");
-                obxIcd.getObservationValue(0).parse(icd10Code);
+                var ce = new ca.uhn.hl7v2.model.v251.datatype.CE(msg);
+                ce.getIdentifier().setValue(icd10Code.trim());
+                obxIcd.getObservationValue(0).setData(ce);
             }
 
             return pipeParser.encode(msg);
@@ -196,5 +208,20 @@ public class Hl7MessageBuilder {
         } else {
             family.setValue(parts[0]);
         }
+    }
+
+    private static List<String> splitLines(String text) {
+        List<String> lines = new ArrayList<>();
+        if (text != null && !text.isBlank()) {
+            for (String line : text.split("\\r?\\n|\\r")) {
+                if (!line.isBlank()) {
+                    lines.add(line);
+                }
+            }
+        }
+        if (lines.isEmpty()) {
+            lines.add("");
+        }
+        return lines;
     }
 }

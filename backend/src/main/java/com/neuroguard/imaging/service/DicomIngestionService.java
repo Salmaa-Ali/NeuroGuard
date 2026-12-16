@@ -276,6 +276,9 @@ public class DicomIngestionService {
         for (DicomStudy other : studies.findByOrderIdOrderByCreatedAtDesc(orderId)) {
             if (!other.getId().equals(keepStudyId)) {
                 other.setOrder(null);
+                other.setPatient(null);
+                other.setPatientMatchStatus(PatientMatchStatus.UNMATCHED);
+                other.setMismatchReason("Replaced by newer uploaded study.");
                 studies.save(other);
             }
         }

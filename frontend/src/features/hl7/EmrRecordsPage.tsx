@@ -97,7 +97,7 @@ export function EmrRecordsPage() {
                 DOB: {formatHl7Time(emrQuery.data.dateOfBirth)}
               </span>
               <span className="text-xs text-muted-foreground">
-                Phone: {emrQuery.data.phone ?? '—'}
+                Phone: {emrQuery.data.phone || '—'}
               </span>
               <span className="text-xs text-muted-foreground">
                 Class: {emrQuery.data.patientClass} (Outpatient)

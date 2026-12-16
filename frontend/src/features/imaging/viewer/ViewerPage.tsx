@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { Enums, RenderingEngine, type StackViewport } from '@cornerstonejs/core'
+import { Enums, RenderingEngine, eventTarget, type StackViewport } from '@cornerstonejs/core'
 import {
   Enums as csToolsEnums,
   PanTool,
@@ -46,6 +46,37 @@ const DEFAULT_BINDINGS: Partial<Record<ActiveToolName, csToolsEnums.MouseBinding
   StackScroll: csToolsEnums.MouseBindings.Wheel,
   Pan: csToolsEnums.MouseBindings.Auxiliary,
   Zoom: csToolsEnums.MouseBindings.Secondary,
+}
+
+function extractCornerstoneError(err: unknown): string {
+  if (err instanceof Error && err.message) return err.message
+  if (err && typeof err === 'object') {
+    const obj = err as { error?: unknown; message?: unknown; status?: unknown; request?: XMLHttpRequest }
+    if (obj.error) return extractCornerstoneError(obj.error)
+    if (typeof obj.message === 'string' && obj.message) return obj.message
+    const req = obj.request
+    if (req) {
+      if (req.responseText) {
+        try {
+          const parsed = JSON.parse(req.responseText) as { message?: string; error?: string }
+          if (parsed.message) return parsed.message
+          if (parsed.error) return parsed.error
+        } catch {
+          /* non-JSON response */
+        }
+      }
+      if (req.status === 404) {
+        return "DICOM file is not available in this backend's local storage. Re-upload the study on this machine."
+      }
+      if (req.status) {
+        return `Failed to fetch DICOM file (HTTP ${req.status})`
+      }
+    }
+    if (obj.status === 404) {
+      return "DICOM file is not available in this backend's local storage. Re-upload the study on this machine."
+    }
+  }
+  return 'Failed to initialize DICOM viewer'
 }
 
 export function ViewerPage() {
@@ -253,6 +284,9 @@ export function ViewerPage() {
         await vp.setStack(imageIds, 0)
         if (cancelled) return
 
+        engine.resize(true, true)
+        vp.resetCamera()
+
         // A new series starts from a clean view: the buttons must match the viewport.
         setSliceIndex(0)
         setActiveTool('WindowLevel')
@@ -286,12 +320,21 @@ export function ViewerPage() {
         vp.render()
       } catch (err) {
         if (!cancelled) {
-          setViewerError(err instanceof Error ? err.message : 'Failed to initialize DICOM viewer')
+          setViewerError(extractCornerstoneError(err))
         }
       }
     }
 
     void setup()
+
+    const imageIdSet = new Set(imageIds)
+    const onImageLoadError = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ imageId?: string; error?: unknown }>).detail
+      if (detail?.imageId && !imageIdSet.has(detail.imageId)) return
+      if (!cancelled) {
+        setViewerError(extractCornerstoneError(detail?.error ?? detail))
+      }
+    }
 
     const onNewImage = (evt: Event) => {
       const detail = (evt as CustomEvent<{ imageIdIndex?: number }>).detail
@@ -309,6 +352,8 @@ export function ViewerPage() {
       }
     }
 
+    eventTarget.addEventListener(Enums.Events.IMAGE_LOAD_ERROR, onImageLoadError)
+    eventTarget.addEventListener(Enums.Events.IMAGE_LOAD_FAILED, onImageLoadError)
     element.addEventListener(Enums.Events.STACK_NEW_IMAGE, onNewImage)
     element.addEventListener(Enums.Events.VOI_MODIFIED, onVoiModified)
 
@@ -316,6 +361,8 @@ export function ViewerPage() {
       cancelled = true
       setIsReady(false)
       resizeObserver?.disconnect()
+      eventTarget.removeEventListener(Enums.Events.IMAGE_LOAD_ERROR, onImageLoadError)
+      eventTarget.removeEventListener(Enums.Events.IMAGE_LOAD_FAILED, onImageLoadError)
       element.removeEventListener(Enums.Events.STACK_NEW_IMAGE, onNewImage)
       element.removeEventListener(Enums.Events.VOI_MODIFIED, onVoiModified)
       ToolGroupManager.destroyToolGroup(toolGroupId)
@@ -793,9 +840,15 @@ export function ViewerPage() {
 
       {enhancementError && <div role="alert" className="rounded border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">{enhancementError}</div>}
 
-      {viewerError && (
+      {(viewerError || studyQuery.isError || instancesQuery.isError) && (
         <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
-          {viewerError}
+          {viewerError || toApiError(studyQuery.error || instancesQuery.error).message}
+        </div>
+      )}
+
+      {!viewerError && !studyQuery.isError && !instancesQuery.isError && selectedSeriesId && !instancesQuery.isLoading && imageIds.length === 0 && (
+        <div role="status" className="rounded-md border border-amber-400/50 bg-amber-50 p-2 text-xs text-amber-950">
+          No DICOM slices were found for this series. Re-upload the study on this machine if needed.
         </div>
       )}
 
