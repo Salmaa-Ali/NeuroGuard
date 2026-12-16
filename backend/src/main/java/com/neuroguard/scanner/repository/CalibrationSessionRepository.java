@@ -1,5 +1,6 @@
 package com.neuroguard.scanner.repository;
 
+import com.neuroguard.scanner.entity.CalibrationResult;
 import com.neuroguard.scanner.entity.CalibrationSession;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,6 +28,10 @@ public interface CalibrationSessionRepository extends JpaRepository<CalibrationS
     List<CalibrationSession> findByScannerIdAndPerformedAtBeforeOrderByPerformedAtDescIdDesc(
             UUID scannerId, Instant before, Pageable pageable);
 
+    /** Sessions with this result performed in [from, before). */
+    long countByScannerIdAndResultAndPerformedAtGreaterThanEqualAndPerformedAtBefore(
+            UUID scannerId, CalibrationResult result, Instant from, Instant before);
+
     /** The latest session of every scanner in one query. */
     @Query("""
             SELECT s FROM CalibrationSession s
@@ -36,4 +41,6 @@ public interface CalibrationSessionRepository extends JpaRepository<CalibrationS
 
     @Query("SELECT s FROM CalibrationSession s JOIN FETCH s.scanner JOIN FETCH s.performedBy WHERE s.id = :id")
     Optional<CalibrationSession> findDetailed(@Param("id") UUID id);
+
+    boolean existsByScannerId(UUID scannerId);
 }

@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { cn } from '@/lib/utils'
 import { useCreateScanner, useScanners } from './api'
 import { QA_STATUS_META, SCANNER_STATUS_LABEL, formatDate } from './qa'
-import { QaStatusBadge, ResultBadge, RiskScore } from './QaStatusBadge'
+import { QaStatusBadge, ResultBadge, EmNumber } from './QaStatusBadge'
 import { ScannerForm } from './ScannerForm'
 
 const PAGE_SIZE = 20
@@ -126,7 +126,7 @@ export function ScannersPage() {
                   <th className={th}>QA status</th>
                   <th className={th}>Last QA</th>
                   <th className={th}>Next due</th>
-                  <th className={cn(th, 'text-right')}>Risk score (indicative)</th>
+                  <th className={cn(th, 'text-right')}>EM number</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -157,7 +157,7 @@ export function ScannersPage() {
                     </td>
                     <td className={td}>{formatDate(s.nextDueDate)}</td>
                     <td className={cn(td, 'text-right')}>
-                      <RiskScore value={s.riskScore} />
+                      <EmNumber value={s.emNumber} history={s.failureHistory} />
                     </td>
                   </tr>
                 ))}

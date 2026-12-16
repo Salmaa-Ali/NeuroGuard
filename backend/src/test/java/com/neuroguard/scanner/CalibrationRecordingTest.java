@@ -43,8 +43,6 @@ class CalibrationRecordingTest extends ScannerTestSupport {
                 .andExpect(jsonPath("$.nextDueDate").value("2026-09-13")) // 2026-06-15 + 90 days
                 .andExpect(jsonPath("$.performedById").value(biomedEngineer.getId().toString()))
                 .andExpect(jsonPath("$.measurements.length()").value(3));
-        double risk = json(result).get("riskScore").asDouble();
-        assertTrue(risk >= 0 && risk <= 100);
         assertNoPasswordHash(result);
     }
 
@@ -74,20 +72,17 @@ class CalibrationRecordingTest extends ScannerTestSupport {
     }
 
     @Test
-    void riskIsHigherAfterFailuresAndLateness() throws Exception {
-        double good = recordOk(scannerId, NOW.minusSeconds(3000), geom, 190).get("riskScore").asDouble();
-
-        String other = createScanner("TEST MRI-2", "TEST-SN-2", 90);
-        double bad = recordOk(other, NOW.minusSeconds(3000), geom, 199).get("riskScore").asDouble();
-        assertTrue(bad > good, bad + " > " + good);
-
-        // a third scanner: on-time pass vs the same pass done 60 days after its due date
-        String third = createScanner("TEST MRI-3", "TEST-SN-3", 30);
-        testClock.setInstant(NOW.minusSeconds(86400L * 200));
-        recordOk(third, NOW.minusSeconds(86400L * 200), geom, 190);
-        testClock.setInstant(NOW);
-        double late = recordOk(third, NOW.minusSeconds(60), geom, 190).get("riskScore").asDouble();
-        assertTrue(late > good, late + " > " + good);
+    void emNumberRisesWithFailedSessions() throws Exception {
+        get("/api/scanners/" + scannerId + "/qa-summary", bearer(neurologist))
+                .andExpect(jsonPath("$.emNumber").value(13))
+                .andExpect(jsonPath("$.failureHistory").value("Insignificant"));
+        for (int i = 1; i <= 4; i++) {
+            recordOk(scannerId, NOW.minusSeconds(1000L * i), geom, 199);
+        }
+        get("/api/scanners/" + scannerId + "/qa-summary", bearer(neurologist))
+                .andExpect(jsonPath("$.historyFactor").value(1))
+                .andExpect(jsonPath("$.emNumber").value(16))
+                .andExpect(jsonPath("$.failureHistory").value("Moderate"));
     }
 
     @Test

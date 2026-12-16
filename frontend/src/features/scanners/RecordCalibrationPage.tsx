@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { useQaTests, useRecordCalibration, useScanner } from './api'
 import { CalibrationForm } from './CalibrationForm'
 import { FLAGGED_TEXT, formatDate } from './qa'
-import { ResultBadge, RiskScore } from './QaStatusBadge'
+import { ResultBadge } from './QaStatusBadge'
 
 /** Biomedical engineer only (route access). Shows the server's saved result after submit. */
 export function RecordCalibrationPage() {
@@ -22,6 +22,14 @@ export function RecordCalibrationPage() {
   if (scanner.isPending || tests.isPending) return <TableSkeleton />
   if (scanner.isError) return <ErrorState error={scanner.error} onRetry={() => scanner.refetch()} />
   if (tests.isError) return <ErrorState error={tests.error} onRetry={() => tests.refetch()} />
+
+  // ACR limits differ by field strength: offer only the tests that apply to this scanner.
+  const tesla = scanner.data.fieldStrength
+  const applicable = tests.data.filter(
+    (t) =>
+      (t.minFieldStrength == null || tesla >= t.minFieldStrength) &&
+      (t.maxFieldStrength == null || tesla < t.maxFieldStrength),
+  )
 
   return (
     <>
@@ -38,9 +46,6 @@ export function RecordCalibrationPage() {
               {saved.result === 'FAIL' && <span className="text-destructive">{FLAGGED_TEXT}</span>}
             </p>
             <p>Next due: {formatDate(saved.nextDueDate)}</p>
-            <p>
-              <RiskScore value={saved.riskScore} withLabel />
-            </p>
             <div className="flex gap-2 pt-2">
               <Button asChild>
                 <Link to={`/scanners/${scannerId}`}>Back to scanner</Link>
@@ -51,7 +56,7 @@ export function RecordCalibrationPage() {
             </div>
           </div>
         </DataCard>
-      ) : tests.data.length === 0 ? (
+      ) : applicable.length === 0 ? (
         <DataCard>
           <EmptyState text="There are no active QA tests. Add them on the QA tests page first." />
         </DataCard>
@@ -59,7 +64,7 @@ export function RecordCalibrationPage() {
         <DataCard>
           <div className="p-5">
             <CalibrationForm
-              tests={tests.data}
+              tests={applicable}
               onCancel={() => navigate(`/scanners/${scannerId}`)}
               onSubmit={async (input) => setSaved(await record.mutateAsync(input))}
             />

@@ -2,7 +2,7 @@ import { ErrorState } from '@/components/ErrorState'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useQaSummary } from './api'
 import { FLAGGED_TEXT, NO_QA_BEFORE_SCAN, QA_STATUS_META, formatDate } from './qa'
-import { QaStatusBadge, ResultBadge, RiskScore } from './QaStatusBadge'
+import { QaStatusBadge, ResultBadge, EmNumber } from './QaStatusBadge'
 
 /**
  * Read-only QA panel for one scanner (calls GET /api/scanners/{id}/qa-summary).
@@ -49,11 +49,23 @@ export function ScannerQaPanel({ scannerId, asOf }: { scannerId: string; asOf?: 
           </dd>
           <dt className="text-muted-foreground">Next due</dt>
           <dd>{formatDate(summary.data.nextDueDate)}</dd>
-          <dt className="text-muted-foreground">Risk score (indicative)</dt>
+          <dt className="text-muted-foreground">EM number</dt>
           <dd>
-            <RiskScore value={summary.data.riskScore} />
+            <EmNumber value={summary.data.emNumber} history={summary.data.failureHistory} />
           </dd>
         </dl>
+      )}
+      {summary.data && !!summary.data.openAlerts?.length && (
+        <div className="mt-3 rounded-lg border border-destructive/30 bg-destructive/10 p-2">
+          <h3 className="text-xs font-semibold text-destructive">Open alerts</h3>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs">
+            {summary.data.openAlerts.map((alert) => (
+              <li key={alert} className="break-words">
+                {alert}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {summary.data && QA_STATUS_META[summary.data.qaStatus].flagged && (
         <p className="mt-3 text-xs text-muted-foreground">

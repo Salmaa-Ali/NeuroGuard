@@ -58,6 +58,10 @@ export const ACCESS = {
   },
   /** Scanners & calibration, write (Authz.SCANNER_WRITE): biomedical engineer only. */
   scannersWrite: { scopes: ['BIOMEDICAL_ENGINEER'] },
+  /** Link a study to a scanner by hand (Authz.DICOM_RECONCILE). */
+  assignScanner: { scopes: ['MRI_TECHNOLOGIST', 'RADIOLOGIST'] },
+  /** Report an image quality problem (Authz.QUALITY_ISSUE_OPEN). */
+  reportQualityIssue: { scopes: ['NEUROLOGIST', 'RADIOLOGIST'] },
   invoices: { scopes: ['BILLING_CLERK'] },
   payments: { scopes: ['BILLING_CLERK'] },
   auditLog: { roles: ['ADMIN'] },

@@ -102,9 +102,9 @@ container for Cornerstone3D in Phase 3.
 
 | Route | Who | What |
 | --- | --- | --- |
-| `/scanners` | readers (`ACCESS.scannersRead`) | List with QA status badge, next due date, risk score; filters by status and QA status |
-| `/scanners/:scannerId` | readers | Info card, coils, QA panel, calibration history; click a session for its measurements |
-| `/scanners/:scannerId/calibrations/new` | biomedical engineer (`ACCESS.scannersWrite`) | Record a session: one value per active QA test, live within/out-of-tolerance hint; the server's saved result is shown after submit |
+| `/scanners` | readers (`ACCESS.scannersRead`) | List with QA status badge, next due date, EM number; filters by status and QA status |
+| `/scanners/:scannerId` | readers | Info card, coils, QA panel with open alerts, trend chart, suggested interval (Apply/Ignore for the biomedical engineer), quality issues, calibration history; click a session for its measurements |
+| `/scanners/:scannerId/calibrations/new` | biomedical engineer (`ACCESS.scannersWrite`) | Record a session: one value per active QA test that applies to the field strength, live within/out-of-tolerance hint; the server's saved result is shown after submit |
 | `/scanners/qa-tests` | biomedical engineer | Add, edit, deactivate QA tests; placeholder tolerances are labelled |
 
 - Readers are admin, neurologist, radiologist, MRI technologist and biomedical engineer. The sidebar entry is
@@ -112,11 +112,13 @@ container for Cornerstone3D in Phase 3.
   menu audience differs from who may open the page. Write buttons are hidden for everyone except the
   biomedical engineer; the backend enforces the real rule.
 - QA status badge: OK green, Due soon amber, Overdue/Failed red with **"Flagged for review"**, Never calibrated grey.
-  It is a prompt for review only and never affects studies or reports. The risk score is always labelled
-  **"Risk score (indicative)"**.
+  It is a prompt for review only and never affects studies or reports. The EM number is shown with its
+  WHO failure-history label.
 - **`<ScannerQaPanel scannerId=… />`** (exported from `src/features/scanners/index.ts`) is a read-only panel that
-  calls `GET /api/scanners/{id}/qa-summary`. The DICOM team can drop it into the viewer in Phase 3; for now it is
-  shown on the scanner detail page.
+  calls `GET /api/scanners/{id}/qa-summary`. The image viewer shows it through
+  `<StudyQaPanel>`, where an MRI technologist or radiologist can link the study to a scanner and a neurologist or
+  radiologist can report a quality issue.
+- The biomedical engineer and admin see scanner QA counts on the home page.
 - Tests: `QaStatusBadge.test.tsx` (badge mapping, tolerance helpers), `CalibrationForm.test.tsx` (validation and
   tolerance hint), `ScannerPages.test.tsx` (read-only roles see no write buttons, billing clerk/patient get 403).
 

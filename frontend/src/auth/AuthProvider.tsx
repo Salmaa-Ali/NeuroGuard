@@ -50,7 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const logout = useCallback(() => {
-    clearSession()
+    clearSession('logout')
     queryClient.clear()
   }, [queryClient])
 

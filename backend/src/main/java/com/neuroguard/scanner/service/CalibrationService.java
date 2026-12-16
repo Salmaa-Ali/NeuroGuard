@@ -44,14 +44,11 @@ import java.util.stream.Collectors;
 
 /**
  * Records QA sessions. The server decides the result (PASS only if every measurement is within tolerance),
- * the next due date (performed date + the scanner's interval) and the indicative risk score.
+ * the next due date (performed date + the scanner's interval) and the equipment management number.
  * A FAIL is a signal for review only: it never blocks, invalidates or changes patient studies or reports.
  */
 @Service
 public class CalibrationService {
-
-    /** The risk score looks at this many sessions, the new one included. */
-    static final int RISK_WINDOW = 3;
 
     private final ScannerService scannerService;
     private final CalibrationSessionRepository sessions;
@@ -60,10 +57,12 @@ public class CalibrationService {
     private final StaffRepository staffRepository;
     private final AuditService auditService;
     private final Clock clock;
+    private final ScannerRiskService riskService;
 
     public CalibrationService(ScannerService scannerService, CalibrationSessionRepository sessions,
                               CalibrationMeasurementRepository measurements, QaTestRepository qaTests,
-                              StaffRepository staffRepository, AuditService auditService, Clock clock) {
+                              StaffRepository staffRepository, AuditService auditService, Clock clock,
+                              ScannerRiskService riskService) {
         this.scannerService = scannerService;
         this.sessions = sessions;
         this.measurements = measurements;
@@ -71,6 +70,7 @@ public class CalibrationService {
         this.staffRepository = staffRepository;
         this.auditService = auditService;
         this.clock = clock;
+        this.riskService = riskService;
     }
 
     @Transactional
@@ -98,7 +98,7 @@ public class CalibrationService {
      */
     @Transactional
     public CalibrationDetail persist(ScannerDevice scanner, RecordCalibrationRequest request, Staff performer) {
-        Map<UUID, QaTest> tests = loadTests(request.measurements());
+        Map<UUID, QaTest> tests = loadTests(request.measurements(), scanner.getFieldStrength());
 
         CalibrationSession session = new CalibrationSession();
         session.setScanner(scanner);
@@ -125,7 +125,8 @@ public class CalibrationService {
 
         LocalDate performedDate = LocalDate.ofInstant(request.performedAt(), ZoneOffset.UTC);
         session.setNextDueDate(performedDate.plusDays(scanner.getCalibrationIntervalDays()));
-        session.setRiskScore(riskScore(scanner, request, performedDate, recorded));
+        // The column keeps the EM number as it was when the session was recorded.
+        session.setRiskScore((double) riskService.emAfterSession(scanner.getId(), request.performedAt(), !allWithin).number());
 
         session = sessions.save(session);
         measurements.saveAll(recorded);
@@ -152,7 +153,7 @@ public class CalibrationService {
     }
 
     /** 400 for an unknown or inactive test and for the same test twice in one session. */
-    private Map<UUID, QaTest> loadTests(List<RecordCalibrationRequest.Measurement> rows) {
+    private Map<UUID, QaTest> loadTests(List<RecordCalibrationRequest.Measurement> rows, double tesla) {
         Set<UUID> seen = new HashSet<>();
         for (RecordCalibrationRequest.Measurement m : rows) {
             if (!seen.add(m.qaTestId())) {
@@ -169,31 +170,11 @@ public class CalibrationService {
             if (!test.isActive()) {
                 throw new BadRequestException("QA test " + test.getCode() + " is inactive", "measurements");
             }
+            if (!test.appliesTo(tesla)) {
+                throw new BadRequestException(
+                        "QA test " + test.getCode() + " does not apply to a " + tesla + " T scanner", "measurements");
+            }
         }
         return tests;
-    }
-
-    /** The new session plus up to two earlier ones (by performed_at), and how late the new one was. */
-    private double riskScore(ScannerDevice scanner, RecordCalibrationRequest request, LocalDate performedDate,
-                             List<CalibrationMeasurement> recorded) {
-        List<CalibrationSession> previous = sessions.findByScannerIdAndPerformedAtBeforeOrderByPerformedAtDescIdDesc(
-                scanner.getId(), request.performedAt(), PageRequest.of(0, RISK_WINDOW - 1));
-        Map<UUID, List<CalibrationMeasurement>> byPrevious = previous.isEmpty() ? Map.of()
-                : measurements.findBySessionIdIn(previous.stream().map(CalibrationSession::getId).toList()).stream()
-                .collect(Collectors.groupingBy(m -> m.getSession().getId()));
-
-        List<List<RiskScoreCalculator.Point>> window = new ArrayList<>();
-        window.add(points(recorded));
-        for (CalibrationSession s : previous) {
-            window.add(points(byPrevious.getOrDefault(s.getId(), List.of())));
-        }
-        long daysLate = previous.isEmpty() ? 0
-                : QaStatusCalculator.daysOverdue(previous.get(0).getNextDueDate(), performedDate);
-        return RiskScoreCalculator.score(window, daysLate, scanner.getCalibrationIntervalDays());
-    }
-
-    private static List<RiskScoreCalculator.Point> points(List<CalibrationMeasurement> ms) {
-        return ms.stream().map(m -> new RiskScoreCalculator.Point(m.getMeasuredValue(), m.getLowerLimit(),
-                m.getUpperLimit(), m.isWithinTolerance())).toList();
     }
 }

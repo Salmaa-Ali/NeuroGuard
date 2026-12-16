@@ -52,6 +52,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getOne"];
+        put: operations["update_2"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/qa-tests/{id}": {
         parameters: {
             query?: never;
@@ -60,7 +76,55 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["update_2"];
+        put: operations["update_3"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/patients/{patientId}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateOwnProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/patients/{patientId}/clinical-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateClinicalHistory"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dicom/studies/{studyId}/scanner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["assignScanner"];
         post?: never;
         delete?: never;
         options?: never;
@@ -148,7 +212,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/qa-tests": {
+    "/api/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAll"];
+        put?: never;
+        post: operations["create_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/{id}/sign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["sign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/quality-issues": {
         parameters: {
             query?: never;
             header?: never;
@@ -157,7 +253,23 @@ export interface paths {
         };
         get: operations["list_2"];
         put?: never;
-        post: operations["create_2"];
+        post: operations["open"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/qa-tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_3"];
+        put?: never;
+        post: operations["create_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -187,9 +299,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_3"];
+        get: operations["list_4"];
         put?: never;
-        post: operations["create_3"];
+        post: operations["create_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -203,9 +315,57 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_4"];
+        get: operations["list_5"];
         put?: never;
-        post: operations["create_4"];
+        post: operations["create_5"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mri-orders/{orderId}/cdss/tumour-triage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["runTumourTriage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mri-orders/{orderId}/cdss/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mri-orders/{orderId}/cdss/run-from-dicom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["runFromDicom"];
         delete?: never;
         options?: never;
         head?: never;
@@ -219,9 +379,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["list_6"];
         put?: never;
-        post: operations["create_5"];
+        post: operations["create_6"];
         delete?: never;
         options?: never;
         head?: never;
@@ -255,6 +415,118 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dicom/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dicom/studies/{studyId}/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reconcileStudy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dicom/series/{seriesId}/cdss/tumour-triage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["runTumourTriageOnSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dicom/instances/{instanceId}/enhance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["enhanceInstance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cdss/results/{resultId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cdss/demo/classify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["classify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cdss/demo/classify-dicom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["classifyDicom"];
         delete?: never;
         options?: never;
         head?: never;
@@ -332,9 +604,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_6"];
+        get: operations["list_7"];
         put?: never;
-        post: operations["create_6"];
+        post: operations["create_7"];
         delete?: never;
         options?: never;
         head?: never;
@@ -348,9 +620,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_7"];
+        get: operations["list_8"];
         put?: never;
-        post: operations["create_7"];
+        post: operations["create_8"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/hl7-messages/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retry"];
         delete?: never;
         options?: never;
         head?: never;
@@ -371,6 +659,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["changeStatus"];
+        trace?: never;
+    };
+    "/api/quality-issues/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["update_4"];
         trace?: never;
     };
     "/api/mri-orders/{id}/status": {
@@ -421,6 +725,22 @@ export interface paths {
         patch: operations["changeRole"];
         trace?: never;
     };
+    "/api/scanners/{id}/trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["trend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/scanners/{id}/qa-summary": {
         parameters: {
             query?: never;
@@ -429,6 +749,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["qaSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scanners/{id}/interval-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["intervalSuggestion"];
         put?: never;
         post?: never;
         delete?: never;
@@ -460,7 +796,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_8"];
+        get: operations["list_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -476,7 +812,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_9"];
+        get: operations["list_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -493,6 +829,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/patients/{patientId}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listForPatient"];
         put?: never;
         post?: never;
         delete?: never;
@@ -524,7 +876,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listForPatient"];
+        get: operations["listForPatient_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -557,6 +909,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getByNumber"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mri-orders/{orderId}/cdss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -645,6 +1013,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/emr/patients/{patientNumber}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPatient"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dicom/studies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listStudies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dicom/studies/{studyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getStudy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dicom/studies/by-uid/{studyUid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getStudyByUid"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dicom/series/{seriesId}/instances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listSeriesInstances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dicom/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listReconciliationQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dicom/instances/{instanceId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["downloadInstanceFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/diagnoses/{id}": {
         parameters: {
             query?: never;
@@ -684,7 +1164,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_10"];
+        get: operations["list_12"];
         put?: never;
         post?: never;
         delete?: never;
@@ -717,6 +1197,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_9"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/hl7-messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_13"];
         put?: never;
         post?: never;
         delete?: never;
@@ -778,8 +1274,6 @@ export interface components {
             result?: "PASS" | "FAIL";
             /** Format: date */
             nextDueDate?: string;
-            /** Format: double */
-            riskScore?: number;
             certificateRef?: string;
             /** Format: date-time */
             recordedAt?: string;
@@ -815,6 +1309,37 @@ export interface components {
             type?: string;
             serialNumber?: string;
         };
+        UpdateReportRequest: {
+            findings: string;
+            impression?: string;
+            icd10Code?: string;
+        };
+        ReportResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            orderId?: string;
+            accessionNumber?: string;
+            indication?: string;
+            /** Format: uuid */
+            patientId?: string;
+            patientNumber?: string;
+            patientName?: string;
+            /** Format: uuid */
+            radiologistId?: string;
+            radiologistName?: string;
+            /** @enum {string} */
+            status?: "DRAFT" | "SIGNED";
+            findings?: string;
+            impression?: string;
+            icd10Code?: string;
+            /** Format: date-time */
+            signedAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
         QaTestRequest: {
             code: string;
             name: string;
@@ -836,6 +1361,95 @@ export interface components {
             reference?: string;
             placeholder?: boolean;
             active?: boolean;
+            /** Format: double */
+            minFieldStrength?: number;
+            /** Format: double */
+            maxFieldStrength?: number;
+        };
+        UpdatePatientProfileRequest: {
+            name: string;
+            /** Format: date */
+            dateOfBirth: string;
+            phone?: string;
+        };
+        PatientSummary: {
+            /** Format: uuid */
+            id?: string;
+            patientNumber?: string;
+            name?: string;
+            email?: string;
+            /** Format: date */
+            dateOfBirth?: string;
+            phone?: string;
+            neurologyHistory?: string;
+        };
+        UpdateClinicalHistoryRequest: {
+            neurologyHistory?: string;
+        };
+        AssignScannerRequest: {
+            /** Format: uuid */
+            scannerId?: string;
+        };
+        DicomSeriesResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            studyId?: string;
+            seriesInstanceUid?: string;
+            /** Format: int32 */
+            seriesNumber?: number;
+            modality?: string;
+            seriesDescription?: string;
+            sequenceType?: string;
+            /** Format: double */
+            sliceThickness?: number;
+            /** Format: double */
+            repetitionTime?: number;
+            /** Format: double */
+            echoTime?: number;
+            /** Format: double */
+            magneticFieldStrength?: number;
+            /** Format: int32 */
+            rows?: number;
+            /** Format: int32 */
+            columns?: number;
+            /** Format: int32 */
+            sliceCount?: number;
+        };
+        DicomStudyResponse: {
+            /** Format: uuid */
+            id?: string;
+            studyInstanceUid?: string;
+            /** Format: uuid */
+            orderId?: string;
+            /** Format: uuid */
+            patientId?: string;
+            patientNumber?: string;
+            patientName?: string;
+            /** Format: uuid */
+            scannerId?: string;
+            scannerName?: string;
+            accessionNumber?: string;
+            dicomPatientId?: string;
+            dicomPatientName?: string;
+            studyDescription?: string;
+            studyDate?: string;
+            modality?: string;
+            institutionName?: string;
+            manufacturer?: string;
+            manufacturerModelName?: string;
+            stationName?: string;
+            deviceSerialNumber?: string;
+            /** @enum {string} */
+            patientMatchStatus?: "MATCHED" | "MISMATCHED" | "UNMATCHED" | "RECONCILED";
+            mismatchReason?: string;
+            reconciledByName?: string;
+            /** Format: date-time */
+            reconciledAt?: string;
+            reconciliationNotes?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            series?: components["schemas"]["DicomSeriesResponse"][];
         };
         CreatePrescriptionRequest: {
             medicationDetails: string;
@@ -879,8 +1493,6 @@ export interface components {
             result?: "PASS" | "FAIL";
             /** Format: date */
             nextDueDate?: string;
-            /** Format: double */
-            riskScore?: number;
             notes?: string;
             certificateRef?: string;
             /** Format: date-time */
@@ -899,6 +1511,40 @@ export interface components {
             lowerLimit?: number;
             upperLimit?: number;
             withinTolerance?: boolean;
+        };
+        CreateReportRequest: {
+            /** Format: uuid */
+            orderId: string;
+            findings: string;
+            impression?: string;
+            icd10Code?: string;
+        };
+        OpenQualityIssueRequest: {
+            /** Format: uuid */
+            scannerId: string;
+            /** Format: uuid */
+            studyId?: string;
+            description: string;
+        };
+        QualityIssueResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            scannerId?: string;
+            scannerName?: string;
+            /** Format: uuid */
+            studyId?: string;
+            description?: string;
+            /** @enum {string} */
+            status?: "OPEN" | "IN_REVIEW" | "RESOLVED";
+            confirmedFault?: boolean;
+            resolutionNote?: string;
+            openedByName?: string;
+            resolvedByName?: string;
+            /** Format: date-time */
+            openedAt?: string;
+            /** Format: date-time */
+            resolvedAt?: string;
         };
         CreateTreatmentPlanRequest: {
             description: string;
@@ -965,6 +1611,41 @@ export interface components {
             /** @enum {string} */
             status?: "ORDERED" | "SCHEDULED" | "ACQUIRED" | "REPORTED" | "CANCELLED";
         };
+        CdssResultResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            orderId?: string;
+            seriesUid?: string;
+            /** @enum {string} */
+            type?: "PROTOCOL_CHECK" | "TUMOUR_TRIAGE";
+            modelVersion?: string;
+            protocolVerified?: boolean;
+            missingSequences?: string[];
+            output?: {
+                [key: string]: unknown;
+            };
+            reviews?: components["schemas"]["CdssReviewResponse"][];
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        CdssReviewResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            resultId?: string;
+            /** Format: uuid */
+            staffId?: string;
+            /** @enum {string} */
+            decision?: "ACCEPT" | "MODIFY" | "REJECT";
+            notes?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        RunProtocolRequest: {
+            seriesUid: string;
+            availableSequences: string[];
+        };
         CreateInvoiceRequest: {
             /** Format: uuid */
             patientId: string;
@@ -1022,6 +1703,26 @@ export interface components {
             status?: "PENDING" | "COMPLETED" | "FAILED" | "REFUNDED";
             /** Format: date-time */
             paymentDate?: string;
+        };
+        DicomUploadResponse: {
+            /** Format: int32 */
+            totalFilesProcessed?: number;
+            /** Format: int32 */
+            importedInstances?: number;
+            /** Format: int32 */
+            skippedFiles?: number;
+            errors?: string[];
+            studies?: components["schemas"]["DicomStudyResponse"][];
+        };
+        ReconcileStudyRequest: {
+            /** Format: uuid */
+            orderId: string;
+            notes?: string;
+        };
+        ReviewRequest: {
+            /** @enum {string} */
+            decision: "ACCEPT" | "MODIFY" | "REJECT";
+            notes?: string;
         };
         LoginRequest: {
             /** Format: email */
@@ -1102,9 +1803,46 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        Hl7MessageResponse: {
+            /** Format: uuid */
+            id?: string;
+            messageControlId?: string;
+            /** @enum {string} */
+            messageType?: "ADT_A04" | "SIU_S12" | "ORM_O01" | "ORU_R01";
+            /** @enum {string} */
+            direction?: "OUTBOUND" | "INBOUND";
+            /** @enum {string} */
+            status?: "PENDING" | "SENT" | "ACKNOWLEDGED" | "FAILED";
+            ackCode?: string;
+            errorCode?: string;
+            errorMessage?: string;
+            rawMessage?: string;
+            /** Format: int32 */
+            retryCount?: number;
+            /** Format: date-time */
+            nextRetryAt?: string;
+            /** Format: uuid */
+            patientId?: string;
+            /** Format: uuid */
+            appointmentId?: string;
+            /** Format: uuid */
+            orderId?: string;
+            /** Format: uuid */
+            reportId?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
         ScannerStatusRequest: {
             /** @enum {string} */
             status: "ACTIVE" | "OUT_OF_SERVICE" | "RETIRED";
+        };
+        UpdateQualityIssueRequest: {
+            /** @enum {string} */
+            status: "OPEN" | "IN_REVIEW" | "RESOLVED";
+            resolutionNote?: string;
+            confirmedFault?: boolean;
         };
         StatusRequest: {
             /** @enum {string} */
@@ -1157,8 +1895,19 @@ export interface components {
             lastQaResult?: "PASS" | "FAIL";
             /** Format: date */
             nextDueDate?: string;
-            /** Format: double */
-            riskScore?: number;
+            /** Format: int32 */
+            emNumber?: number;
+            /** Format: int32 */
+            historyFactor?: number;
+            failureHistory?: string;
+        };
+        TrendPoint: {
+            /** Format: date-time */
+            performedAt?: string;
+            value?: number;
+            lowerLimit?: number;
+            upperLimit?: number;
+            withinTolerance?: boolean;
         };
         QaSummary: {
             /** Format: uuid */
@@ -1175,14 +1924,25 @@ export interface components {
             lastQaResult?: "PASS" | "FAIL";
             /** Format: date */
             nextDueDate?: string;
-            /** Format: double */
-            riskScore?: number;
+            /** Format: int32 */
+            emNumber?: number;
+            /** Format: int32 */
+            historyFactor?: number;
+            failureHistory?: string;
+            openAlerts?: string[];
             /** Format: uuid */
             sourceSessionId?: string;
             /** Format: date-time */
             sourceSessionRecordedAt?: string;
             /** Format: date */
             evaluatedOn?: string;
+        };
+        IntervalSuggestion: {
+            /** Format: int32 */
+            currentDays?: number;
+            /** Format: int32 */
+            suggestedDays?: number;
+            reason?: string;
         };
         PageResponseCalibrationSummary: {
             content?: components["schemas"]["CalibrationSummary"][];
@@ -1230,17 +1990,6 @@ export interface components {
             totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
-        };
-        PatientSummary: {
-            /** Format: uuid */
-            id?: string;
-            patientNumber?: string;
-            name?: string;
-            email?: string;
-            /** Format: date */
-            dateOfBirth?: string;
-            phone?: string;
-            neurologyHistory?: string;
         };
         PageResponseTreatmentPlanResponse: {
             content?: components["schemas"]["TreatmentPlanResponse"][];
@@ -1325,6 +2074,40 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        EmrPatientRecordResponse: {
+            patientNumber?: string;
+            fullName?: string;
+            dateOfBirth?: string;
+            phone?: string;
+            patientClass?: string;
+            updatedAt?: string;
+            appointments?: {
+                [key: string]: unknown;
+            }[];
+            orders?: {
+                [key: string]: unknown;
+            }[];
+            reports?: {
+                [key: string]: unknown;
+            }[];
+        };
+        DicomInstanceResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            seriesId?: string;
+            sopInstanceUid?: string;
+            /** Format: int32 */
+            instanceNumber?: number;
+            /** Format: double */
+            sliceLocation?: number;
+            imagePositionPatient?: string;
+            imageOrientationPatient?: string;
+            pixelSpacing?: string;
+            /** Format: int64 */
+            fileSizeBytes?: number;
+            transferSyntaxUid?: string;
+        };
         AuditLogResponse: {
             /** Format: uuid */
             id?: string;
@@ -1352,6 +2135,17 @@ export interface components {
         };
         PageResponseStaffResponse: {
             content?: components["schemas"]["StaffResponse"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        PageResponseHl7MessageResponse: {
+            content?: components["schemas"]["Hl7MessageResponse"][];
             /** Format: int32 */
             page?: number;
             /** Format: int32 */
@@ -1514,7 +2308,55 @@ export interface operations {
             };
         };
     };
+    getOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportResponse"];
+                };
+            };
+        };
+    };
     update_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateReportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportResponse"];
+                };
+            };
+        };
+    };
+    update_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -1536,6 +2378,84 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["QaTestResponse"];
+                };
+            };
+        };
+    };
+    updateOwnProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePatientProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PatientSummary"];
+                };
+            };
+        };
+    };
+    updateClinicalHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateClinicalHistoryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PatientSummary"];
+                };
+            };
+        };
+    };
+    assignScanner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignScannerRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DicomStudyResponse"];
                 };
             };
         };
@@ -1761,7 +2681,122 @@ export interface operations {
             };
         };
     };
+    listAll: {
+        parameters: {
+            query?: {
+                orderId?: string;
+                status?: "DRAFT" | "SIGNED";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportResponse"][];
+                };
+            };
+        };
+    };
+    create_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportResponse"];
+                };
+            };
+        };
+    };
+    sign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportResponse"];
+                };
+            };
+        };
+    };
     list_2: {
+        parameters: {
+            query?: {
+                scannerId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["QualityIssueResponse"][];
+                };
+            };
+        };
+    };
+    open: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenQualityIssueRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["QualityIssueResponse"];
+                };
+            };
+        };
+    };
+    list_3: {
         parameters: {
             query?: {
                 activeOnly?: boolean;
@@ -1783,7 +2818,7 @@ export interface operations {
             };
         };
     };
-    create_2: {
+    create_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -1858,7 +2893,7 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    list_4: {
         parameters: {
             query?: {
                 page?: number;
@@ -1883,7 +2918,7 @@ export interface operations {
             };
         };
     };
-    create_3: {
+    create_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -1909,7 +2944,7 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    list_5: {
         parameters: {
             query?: {
                 page?: number;
@@ -1932,7 +2967,7 @@ export interface operations {
             };
         };
     };
-    create_4: {
+    create_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -1956,7 +2991,80 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    runTumourTriage: {
+        parameters: {
+            query?: {
+                seriesId?: string;
+                instanceId?: string;
+            };
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CdssResultResponse"];
+                };
+            };
+        };
+    };
+    run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunProtocolRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CdssResultResponse"];
+                };
+            };
+        };
+    };
+    runFromDicom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CdssResultResponse"];
+                };
+            };
+        };
+    };
+    list_6: {
         parameters: {
             query?: {
                 status?: "UNPAID" | "PAID" | "CANCELLED";
@@ -1980,7 +3088,7 @@ export interface operations {
             };
         };
     };
-    create_5: {
+    create_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -2048,6 +3156,194 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["InvoiceResponse"];
+                };
+            };
+        };
+    };
+    upload: {
+        parameters: {
+            query?: {
+                orderId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    files: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DicomUploadResponse"];
+                };
+            };
+        };
+    };
+    reconcileStudy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReconcileStudyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DicomStudyResponse"];
+                };
+            };
+        };
+    };
+    runTumourTriageOnSeries: {
+        parameters: {
+            query?: {
+                instanceId?: string;
+            };
+            header?: never;
+            path: {
+                seriesId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    enhanceInstance: {
+        parameters: {
+            query?: {
+                filter?: string;
+                strength?: number;
+            };
+            header?: never;
+            path: {
+                instanceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    review: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resultId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CdssReviewResponse"];
+                };
+            };
+        };
+    };
+    classify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    classifyDicom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    files: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -2148,7 +3444,7 @@ export interface operations {
             };
         };
     };
-    list_6: {
+    list_7: {
         parameters: {
             query?: {
                 page?: number;
@@ -2171,7 +3467,7 @@ export interface operations {
             };
         };
     };
-    create_6: {
+    create_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -2195,7 +3491,7 @@ export interface operations {
             };
         };
     };
-    list_7: {
+    list_8: {
         parameters: {
             query?: {
                 page?: number;
@@ -2219,7 +3515,7 @@ export interface operations {
             };
         };
     };
-    create_7: {
+    create_8: {
         parameters: {
             query?: never;
             header?: never;
@@ -2239,6 +3535,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["StaffResponse"];
+                };
+            };
+        };
+    };
+    retry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Hl7MessageResponse"];
                 };
             };
         };
@@ -2265,6 +3583,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ScannerDetail"];
+                };
+            };
+        };
+    };
+    update_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateQualityIssueRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["QualityIssueResponse"];
                 };
             };
         };
@@ -2347,7 +3691,55 @@ export interface operations {
             };
         };
     };
+    trend: {
+        parameters: {
+            query: {
+                qaTestId: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TrendPoint"][];
+                };
+            };
+        };
+    };
     qaSummary: {
+        parameters: {
+            query?: {
+                asOf?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["QaSummary"];
+                };
+            };
+        };
+    };
+    intervalSuggestion: {
         parameters: {
             query?: never;
             header?: never;
@@ -2364,7 +3756,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["QaSummary"];
+                    "*/*": components["schemas"]["IntervalSuggestion"];
                 };
             };
         };
@@ -2389,7 +3781,7 @@ export interface operations {
             };
         };
     };
-    list_8: {
+    list_9: {
         parameters: {
             query?: {
                 page?: number;
@@ -2412,7 +3804,7 @@ export interface operations {
             };
         };
     };
-    list_9: {
+    list_10: {
         parameters: {
             query?: {
                 q?: string;
@@ -2458,6 +3850,28 @@ export interface operations {
             };
         };
     };
+    listForPatient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportResponse"][];
+                };
+            };
+        };
+    };
     listPatient: {
         parameters: {
             query?: {
@@ -2483,7 +3897,7 @@ export interface operations {
             };
         };
     };
-    listForPatient: {
+    listForPatient_1: {
         parameters: {
             query?: {
                 status?: "UNPAID" | "PAID" | "CANCELLED";
@@ -2552,6 +3966,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PatientSummary"];
+                };
+            };
+        };
+    };
+    list_11: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CdssResultResponse"][];
                 };
             };
         };
@@ -2666,6 +4102,159 @@ export interface operations {
             };
         };
     };
+    getPatient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientNumber: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EmrPatientRecordResponse"];
+                };
+            };
+        };
+    };
+    listStudies: {
+        parameters: {
+            query?: {
+                patientId?: string;
+                orderId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DicomStudyResponse"][];
+                };
+            };
+        };
+    };
+    getStudy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DicomStudyResponse"];
+                };
+            };
+        };
+    };
+    getStudyByUid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studyUid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DicomStudyResponse"];
+                };
+            };
+        };
+    };
+    listSeriesInstances: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seriesId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DicomInstanceResponse"][];
+                };
+            };
+        };
+    };
+    listReconciliationQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DicomStudyResponse"][];
+                };
+            };
+        };
+    };
+    downloadInstanceFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instanceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     get_6: {
         parameters: {
             query?: never;
@@ -2710,7 +4299,7 @@ export interface operations {
             };
         };
     };
-    list_10: {
+    list_12: {
         parameters: {
             query?: {
                 action?: string;
@@ -2775,6 +4364,31 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["StaffResponse"];
+                };
+            };
+        };
+    };
+    list_13: {
+        parameters: {
+            query?: {
+                status?: "PENDING" | "SENT" | "ACKNOWLEDGED" | "FAILED";
+                messageType?: "ADT_A04" | "SIU_S12" | "ORM_O01" | "ORU_R01";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResponseHl7MessageResponse"];
                 };
             };
         };

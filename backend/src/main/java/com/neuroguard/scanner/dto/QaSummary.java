@@ -5,6 +5,7 @@ import com.neuroguard.scanner.entity.QaStatus;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -22,7 +23,10 @@ public record QaSummary(
         Instant lastQaAt,
         CalibrationResult lastQaResult,
         LocalDate nextDueDate,
-        Double riskScore,
+        int emNumber,
+        int historyFactor,
+        String failureHistory,
+        List<String> openAlerts,
         UUID sourceSessionId,
         Instant sourceSessionRecordedAt,
         LocalDate evaluatedOn) {

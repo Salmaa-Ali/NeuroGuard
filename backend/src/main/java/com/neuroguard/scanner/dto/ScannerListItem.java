@@ -8,7 +8,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** One row of the scanner list. riskScore (indicative) is that of the latest session, null if none. */
+/** One row of the scanner list. emNumber is today's equipment management number (see EmNumberCalculator). */
 public record ScannerListItem(
         UUID id,
         String name,
@@ -21,5 +21,7 @@ public record ScannerListItem(
         Instant lastQaAt,
         CalibrationResult lastQaResult,
         LocalDate nextDueDate,
-        Double riskScore) {
+        int emNumber,
+        int historyFactor,
+        String failureHistory) {
 }

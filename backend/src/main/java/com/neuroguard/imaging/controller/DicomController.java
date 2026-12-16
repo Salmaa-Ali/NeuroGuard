@@ -17,6 +17,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -125,5 +126,14 @@ public class DicomController {
             @Valid @RequestBody ReconcileStudyRequest request
     ) {
         return studyService.reconcileStudy(studyId, request);
+    }
+
+    public record AssignScannerRequest(UUID scannerId) {
+    }
+
+    @PutMapping("/studies/{studyId}/scanner")
+    @PreAuthorize(Authz.DICOM_RECONCILE)
+    public DicomStudyResponse assignScanner(@PathVariable UUID studyId, @RequestBody AssignScannerRequest request) {
+        return studyService.assignScanner(studyId, request.scannerId());
     }
 }

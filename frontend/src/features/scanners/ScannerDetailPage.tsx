@@ -23,8 +23,11 @@ import {
   useUpdateScanner,
 } from './api'
 import { PLACEHOLDER_TEXT, SCANNER_STATUS_LABEL, formatDate, formatLimits } from './qa'
-import { QaStatusBadge, ResultBadge, RiskScore } from './QaStatusBadge'
+import { QaStatusBadge, ResultBadge } from './QaStatusBadge'
+import { IntervalCard } from './IntervalCard'
+import { QualityIssueList } from './QualityIssues'
 import { ScannerForm } from './ScannerForm'
+import { TrendCard } from './TrendCard'
 import { ScannerQaPanel } from './ScannerQaPanel'
 
 export function ScannerDetailPage() {
@@ -123,6 +126,17 @@ export function ScannerDetailPage() {
         <ScannerQaPanel scannerId={s.id} />
 
         <Coils scannerId={s.id} coils={s.accessories} canWrite={canWrite} />
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <TrendCard scannerId={s.id} fieldStrength={s.fieldStrength} />
+        </div>
+        <IntervalCard scanner={s} canWrite={canWrite} />
+      </div>
+
+      <div className="mt-6">
+        <QualityIssueList scannerId={s.id} canWrite={canWrite} />
       </div>
 
       <div className="mt-6">
@@ -321,7 +335,6 @@ function History({ scannerId }: { scannerId: string }) {
                   <th className={th}>Next due</th>
                   <th className={th}>By</th>
                   <th className={th}>Certificate</th>
-                  <th className={cn(th, 'text-right')}>Risk score (indicative)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -342,9 +355,6 @@ function History({ scannerId }: { scannerId: string }) {
                     <td className={td}>{formatDate(h.nextDueDate)}</td>
                     <td className={td}>{h.performedByName}</td>
                     <td className={td}>{h.certificateRef ?? '—'}</td>
-                    <td className={cn(td, 'text-right')}>
-                      <RiskScore value={h.riskScore} />
-                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -400,7 +410,6 @@ function SessionDetail({ sessionId }: { sessionId: string | null }) {
         </span>
         <span>Performed: {new Date(d.performedAt).toLocaleString()}</span>
         <span>Next due: {formatDate(d.nextDueDate)}</span>
-        <RiskScore value={d.riskScore} withLabel />
       </div>
       <p className="text-muted-foreground">
         By {d.performedByName}

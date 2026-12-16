@@ -10,9 +10,11 @@ import com.neuroguard.scanner.dto.ScannerDetail;
 import com.neuroguard.scanner.dto.ScannerListItem;
 import com.neuroguard.scanner.entity.CalibrationSession;
 import com.neuroguard.scanner.entity.QaStatus;
+import com.neuroguard.scanner.entity.QualityIssueStatus;
 import com.neuroguard.scanner.entity.ScannerDevice;
 import com.neuroguard.scanner.entity.ScannerStatus;
 import com.neuroguard.scanner.repository.CalibrationSessionRepository;
+import com.neuroguard.scanner.repository.QualityIssueRepository;
 import com.neuroguard.scanner.repository.ScannerAccessoryRepository;
 import com.neuroguard.scanner.repository.ScannerDeviceRepository;
 import org.springframework.data.domain.PageRequest;
@@ -23,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -43,16 +46,21 @@ public class ScannerQueryService {
     private final ScannerService scannerService;
     private final ScannerQaProperties properties;
     private final Clock clock;
+    private final ScannerRiskService riskService;
+    private final QualityIssueRepository issues;
 
     public ScannerQueryService(ScannerDeviceRepository scanners, ScannerAccessoryRepository accessories,
                                CalibrationSessionRepository sessions, ScannerService scannerService,
-                               ScannerQaProperties properties, Clock clock) {
+                               ScannerQaProperties properties, Clock clock, ScannerRiskService riskService,
+                               QualityIssueRepository issues) {
         this.scanners = scanners;
         this.accessories = accessories;
         this.sessions = sessions;
         this.scannerService = scannerService;
         this.properties = properties;
         this.clock = clock;
+        this.riskService = riskService;
+        this.issues = issues;
     }
 
     @Transactional(readOnly = true)
@@ -98,12 +106,16 @@ public class ScannerQueryService {
                         .stream().findFirst().orElse(null);
         LocalDate today = asOf == null ? today() : asOf;
         QaStatus status = qaStatus(last, today);
+        EmNumberCalculator.Em em = riskService.em(s.getId(), today);
         return new QaSummary(s.getId(), s.getName(), s.getFieldStrength(), status,
-                status == QaStatus.FAILED || status == QaStatus.OVERDUE,
+                !openAlerts(s.getId(), status).isEmpty(),
                 last == null ? null : last.getPerformedAt(),
                 last == null ? null : last.getResult(),
                 last == null ? null : last.getNextDueDate(),
-                last == null ? null : last.getRiskScore(),
+                em.number(),
+                em.historyFactor(),
+                em.failureHistory(),
+                openAlerts(s.getId(), status),
                 last == null ? null : last.getId(),
                 last == null ? null : last.getCreatedAt(),
                 today);
@@ -123,13 +135,30 @@ public class ScannerQueryService {
                 counts.getOrDefault(QaStatus.NEVER_CALIBRATED, 0L));
     }
 
+    /** Things a person should look at now. None of them affects a study or a report. */
+    private List<String> openAlerts(UUID scannerId, QaStatus status) {
+        List<String> alerts = new ArrayList<>();
+        if (status == QaStatus.FAILED) {
+            alerts.add("QA failed");
+        }
+        if (status == QaStatus.OVERDUE) {
+            alerts.add("QA overdue");
+        }
+        issues.findByScannerIdAndStatusNotOrderByCreatedAtDesc(scannerId, QualityIssueStatus.RESOLVED)
+                .forEach(i -> alerts.add("Unresolved quality issue: " + i.getDescription()));
+        return alerts;
+    }
+
     private ScannerListItem listItem(ScannerDevice s, CalibrationSession last, LocalDate today) {
+        EmNumberCalculator.Em em = riskService.em(s.getId(), today);
         return new ScannerListItem(s.getId(), s.getName(), s.getManufacturer(), s.getModel(), s.getFieldStrength(),
                 s.getStationName(), s.getStatus(), qaStatus(last, today),
                 last == null ? null : last.getPerformedAt(),
                 last == null ? null : last.getResult(),
                 last == null ? null : last.getNextDueDate(),
-                last == null ? null : last.getRiskScore());
+                em.number(),
+                em.historyFactor(),
+                em.failureHistory());
     }
 
     private QaStatus qaStatus(CalibrationSession last, LocalDate today) {

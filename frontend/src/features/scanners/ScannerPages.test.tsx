@@ -20,7 +20,9 @@ const listItem = {
   lastQaAt: '2026-01-10T09:00:00Z',
   lastQaResult: 'PASS',
   nextDueDate: '2026-04-10',
-  riskScore: 24.2,
+  emNumber: 15,
+  historyFactor: 0,
+  failureHistory: 'Average',
 }
 
 const session = {
@@ -31,7 +33,6 @@ const session = {
   performedByName: 'TEST Engineer',
   result: 'PASS',
   nextDueDate: '2026-04-10',
-  riskScore: 24.2,
   certificateRef: null,
   recordedAt: '2026-01-10T09:05:00Z',
 }
@@ -70,7 +71,10 @@ function mockScannerApi() {
         lastQaAt: session.performedAt,
         lastQaResult: 'PASS',
         nextDueDate: '2026-04-10',
-        riskScore: 24.2,
+        emNumber: 15,
+        historyFactor: 0,
+        failureHistory: 'Average',
+        openAlerts: ['QA overdue'],
         sourceSessionId: session.id,
         sourceSessionRecordedAt: session.recordedAt,
         evaluatedOn: '2026-06-01',
@@ -78,6 +82,54 @@ function mockScannerApi() {
     ),
     http.get(`${API}/api/scanners/${SCANNER_ID}/calibrations`, () =>
       HttpResponse.json({ content: [session], page: 0, size: 20, totalElements: 1, totalPages: 1 }),
+    ),
+    http.get(`${API}/api/qa-tests`, () =>
+      HttpResponse.json([
+        {
+          id: 't1',
+          code: 'ACR_PIU',
+          name: 'TEST Uniformity',
+          unit: '%',
+          lowerLimit: 85,
+          upperLimit: null,
+          reference: null,
+          placeholder: false,
+          active: true,
+          minFieldStrength: null,
+          maxFieldStrength: 3,
+        },
+      ]),
+    ),
+    http.get(`${API}/api/scanners/${SCANNER_ID}/trend`, () =>
+      HttpResponse.json([
+        {
+          performedAt: session.performedAt,
+          value: 90,
+          lowerLimit: 85,
+          upperLimit: null,
+          withinTolerance: true,
+        },
+      ]),
+    ),
+    http.get(`${API}/api/scanners/${SCANNER_ID}/interval-suggestion`, () =>
+      HttpResponse.json({ currentDays: 90, suggestedDays: 113, reason: 'TEST reason' }),
+    ),
+    http.get(`${API}/api/quality-issues`, () =>
+      HttpResponse.json([
+        {
+          id: 'q1',
+          scannerId: SCANNER_ID,
+          studyId: null,
+          description: 'TEST ghosting',
+          status: 'OPEN',
+          confirmedFault: false,
+          resolutionNote: null,
+          openedByName: 'TEST Radiologist',
+          resolvedByName: null,
+          openedAt: '2026-05-01T09:00:00Z',
+          resolvedAt: null,
+        },
+      ]),
     ),
   )
 }
@@ -93,7 +145,7 @@ describe('scanner pages by role', () => {
     expect(screen.getByRole('button', { name: /Add scanner/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'QA tests' })).toBeInTheDocument()
     expect(screen.getAllByText(/Flagged for review/).length).toBeGreaterThan(0)
-    expect(screen.getByText('Risk score (indicative)')).toBeInTheDocument()
+    expect(screen.getByText('EM number')).toBeInTheDocument()
   })
 
   it.each(['NEUROLOGIST', 'RADIOLOGIST', 'MRI_TECHNOLOGIST'] as const)(
@@ -130,6 +182,22 @@ describe('scanner pages by role', () => {
     expect(await screen.findByRole('button', { name: /Edit scanner/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Record calibration/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Add coil/ })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Apply' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ignore' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Start review' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Resolve' })).toBeInTheDocument()
+    expect(await screen.findByText(/Tolerance: ≥ 85 %/)).toBeInTheDocument()
+  })
+
+  it('others see the suggestion and issues but cannot act on them', async () => {
+    mockScannerApi()
+    clinical('NEUROLOGIST')
+    renderApp(`/scanners/${SCANNER_ID}`)
+    expect(await screen.findByText('TEST ghosting')).toBeInTheDocument()
+    expect(await screen.findByText('TEST reason')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /Apply|Resolve|Start review/ }),
+    ).not.toBeInTheDocument()
   })
 
   it('billing clerk and patient get the 403 screen', async () => {

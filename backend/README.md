@@ -95,10 +95,11 @@ password 8 to 72 characters; the last remaining ADMIN cannot be demoted (409). P
 
 ## Scanner QA (calibration) module
 Biomedical engineers record QA sessions for MRI scanners; everyone else in `Authz.SCANNER_READ` can read them.
-Endpoints and permissions: see [`docs/permissions.md`](../docs/permissions.md). Migration: `V7__scanner_qa.sql`.
+Endpoints and permissions: see [`docs/permissions.md`](../docs/permissions.md). Migrations: `V7__scanner_qa.sql`,
+`V13__scanner_quality_issues.sql`.
 
 **Safety:** a failed or overdue QA status means **"Flagged for review"**. It never blocks, invalidates or
-changes any patient study or report. The risk score is **indicative**, not a safety verdict.
+changes any patient study or report. The EM number ranks maintenance priority; it is not a safety verdict.
 
 - **Tolerances are data**, entered per QA test by the biomedical engineer (`qa_test.lower_limit` /
   `upper_limit`, either may be empty = no bound on that side). They are never hard-coded.
@@ -106,7 +107,8 @@ changes any patient study or report. The risk score is **indicative**, not a saf
   notes, certificate ref and `{ qaTestId, measuredValue }` rows. The server copies each test's current limits
   onto the measurement (so later tolerance edits never rewrite history), checks every value
   (inclusive bounds), sets `result` = PASS only if all are within tolerance, `next_due_date` = performed date
-  (UTC) + the scanner's `calibration_interval_days`, `performed_by` = the caller, and stores the risk score.
+  (UTC) + the scanner's `calibration_interval_days`, `performed_by` = the caller, and stores the EM number (in the
+  `risk_score` column). A test that does not apply to the scanner's field strength is rejected (400).
   Errors: unknown/inactive test or the same test twice 400, `performedAt` in the future 400,
   RETIRED scanner 409, duplicate serial number 409.
 - **QA status** (derived on every read, never stored), from the latest session by `performed_at`:
@@ -114,33 +116,63 @@ changes any patient study or report. The risk score is **indicative**, not a saf
   `DUE_SOON` (due within `app.scanner.qa.due-soon-days`, default 30, inclusive), else `OK`.
   "Today" is the UTC date from the injectable `Clock` bean (tests use a fixed `MutableClock`).
   `qa-overview` counts leave out RETIRED scanners.
-- **Risk score (indicative), 0 to 100** (`RiskScoreCalculator`):
+- **EM number** (`EmNumberCalculator`), the WHO modified Fennigkoh–Smith score
+  (WHO, *Medical equipment maintenance programme overview*, 2011, Appendix A.1, pp. 44–45, marked "sample"
+  there; <https://iris.who.int/handle/10665/44587>):
 
-  `risk = round1( 100 × (0.5·F + 0.3·D + 0.2·O) )`, clamped to 0..100
-  - **F** failures: failed measurements ÷ all measurements in the last 3 sessions (the new one included).
-  - **D** drift: for passing measurements with both limits, `1 − margin ÷ (range/2)` where
-    `margin = min(value − lower, upper − value)`; 0 at the centre of the band, 1 on a limit; averaged.
-    One-sided or unbounded tests are left out.
-  - **O** overdue: days the new session was performed after the previous due date ÷ the interval, capped at 1.
+  `EM = Function + Application (physical risk) + Maintenance + Failure history`, included in a maintenance
+  programme if EM ≥ 12.
 
-  The weights are a documented heuristic, not a standard. The score is stored on the session when recorded.
+  WHO gives the scales; **choosing MRI's values is this project's judgement**: Function 6 (additional
+  physiological monitoring and diagnostic), physical risk 4 (patient or operator injury), maintenance 5
+  (extensive: routine calibration and part replacement). The range for MRI is 13 to 17.
+
+  Failure history counts failed QA sessions plus quality issues confirmed as scanner faults in the last 30 months
+  (counting those as "failures" is also our definition):
+
+  | Failures in 30 months | WHO label | Points |
+  |---|---|---|
+  | 0 | Insignificant | −2 |
+  | 1 | Minimal | −1 |
+  | 2–3 | Average | 0 |
+  | 4–5 | Moderate | +1 |
+  | 6 or more | Significant | +2 |
+
+- **Interval suggestion** (`GET /api/scanners/{id}/interval-suggestion`): the "staircase" method of
+  ILAC-G24:2022 / OIML D 10:2022, section 6.2. If every result of the last session passed and lies within the
+  middle 80 % of its tolerance range, the interval is lengthened by 25 %, otherwise shortened by 25 % (kept
+  between 7 and 365 days). The guide does not fix the 80 % or the 25 %; they are our choices, and it was written
+  for measuring equipment, not MRI specifically. Nothing changes until the biomedical engineer applies it.
+- **Trend** (`GET /api/scanners/{id}/trend?qaTestId=`): every measurement of one test with the limits it was
+  judged against.
+- **Open alerts** (in `qa-summary`): "QA failed", "QA overdue", "Unresolved quality issue: …".
+- **Quality issues** (`/api/quality-issues`): a neurologist or radiologist reports one (optionally from a study
+  linked to that scanner); the biomedical engineer moves it Open → In review → Resolved (or straight to
+  Resolved). Resolving needs a note and says whether it was a confirmed fault. A resolved issue is final.
+  Opening and updating are audited.
 - **`GET /api/scanners/{id}/qa-summary`** is a compact read-only object for the Phase 3 viewer's equipment
   panel (frontend: `<ScannerQaPanel scannerId=… />`), with `flaggedForReview` and the ids/timestamps it comes
   from (`sourceSessionId`, `sourceSessionRecordedAt`, `evaluatedOn`).
-- **Demo data (dev profile only):** `ScannerDemoSeeder` adds two `TEST` scanners with coils, the seven ACR
-  large-phantom QA tests and a session history (one scanner `OK`, the other `OVERDUE`, with an earlier FAIL).
-  It runs once (skipped if a `TEST` scanner exists) and never in tests. Because the default profile is `dev`
-  and the team DB is Neon, the first start after this lands seeds the shared DB. Seeded sessions are
-  attributed to an existing biomedical engineer, or to a `TEST` engineer account that cannot log in.
-  **The seeded ACR tolerances are example placeholder values** (`is_placeholder = true`, shown as
-  "Placeholder: confirm with medical physicist"), used until the team decides on real tolerances.
-  They are not for clinical use.
+- **Demo data (dev profile only):** `ScannerDemoSeeder` adds twelve `TEST` scanners with the manufacturer,
+  model, serial number and field strength found in the headers of the sample MRI dataset (scans from May 2018 to
+  October 2023), so an uploaded study links to its scanner by serial number. QA history starts in January 2018;
+  one scanner currently fails and one is overdue. **All QA sessions and measured values are invented.** A scanner
+  only gets history while it has none, and the seeder never deletes anything. It never runs in tests. Because the
+  default profile is `dev` and the team DB is Neon, it seeds the shared DB. Seeded sessions are attributed to an
+  existing biomedical engineer, or to a `TEST` engineer account that cannot log in.
+- **ACR tolerances:** the seeder adds them, and replaces older placeholder limits, with the **large phantom
+  accreditation pass/fail criteria** from the ACR *Large and Medium Phantom Test Guidance* (19 October 2022).
+  These are accreditation criteria, not a site's routine QC action limits, so a medical physicist should confirm
+  them before any real use. PIU and low-contrast limits differ by field strength; no low-contrast row is seeded
+  below 1.5 T.
 
 ### QA status next to a study
 - `GET /api/scanners/{id}/qa-summary?asOf=YYYY-MM-DD` gives the status **on that date**. Only sessions performed up
   to the end of that day (UTC) count. Without `asOf` it gives today's status.
 - The image viewer and the Reports page pass the DICOM StudyDate as `asOf`. A study is linked to a scanner on upload,
-  by device serial number or else station name; otherwise the screens say "Scanner unverified".
+  by device serial number or else station name; otherwise the screens say "Scanner unverified". An MRI technologist
+  or radiologist can also set or clear the link by hand in the viewer
+  (`PUT /api/dicom/studies/{studyId}/scanner`, body `{ "scannerId": … }`; audited).
 - It only informs. A flagged status never blocks viewing, reporting or signing.
 - Limit: only the date is used, so a session performed later on the scan day also counts.
 

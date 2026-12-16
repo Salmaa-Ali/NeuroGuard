@@ -1,5 +1,6 @@
 package com.neuroguard.imaging.service;
 
+import com.neuroguard.scanner.repository.ScannerDeviceRepository;
 import com.neuroguard.audit.AuditAction;
 import com.neuroguard.audit.service.AuditService;
 import com.neuroguard.common.PatientRecordAccess;
@@ -50,6 +51,7 @@ public class DicomStudyService {
     private final DicomStorageService storage;
     private final AuditService auditService;
     private final Clock clock;
+    private final ScannerDeviceRepository scanners;
 
     public DicomStudyService(
             DicomStudyRepository studies,
@@ -59,7 +61,8 @@ public class DicomStudyService {
             StaffRepository staffRepo,
             DicomStorageService storage,
             AuditService auditService,
-            Clock clock
+            Clock clock,
+            ScannerDeviceRepository scanners
     ) {
         this.studies = studies;
         this.seriesRepo = seriesRepo;
@@ -69,6 +72,7 @@ public class DicomStudyService {
         this.storage = storage;
         this.auditService = auditService;
         this.clock = clock;
+        this.scanners = scanners;
     }
 
     @Transactional(readOnly = true)
@@ -205,6 +209,23 @@ public class DicomStudyService {
         auditService.record(caller.actorType(), caller.id(), AuditAction.DICOM_STUDY_RECONCILED,
                 "DICOM_STUDY", study.getId());
 
+        return toStudyResponse(study);
+    }
+
+    /**
+     * Sets (or clears, with null) the scanner a study was acquired on, when the DICOM header did not identify it.
+     * Only this link changes: patient matching and the images are untouched.
+     */
+    @Transactional
+    public DicomStudyResponse assignScanner(UUID studyId, UUID scannerId) {
+        DicomStudy study = studies.findById(studyId)
+                .orElseThrow(() -> new ResourceNotFoundException("DICOM study", studyId));
+        study.setScanner(scannerId == null ? null : scanners.findById(scannerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Scanner", scannerId)));
+        study = studies.saveAndFlush(study);
+        CurrentUser caller = CurrentUser.require();
+        auditService.record(caller.actorType(), caller.id(), AuditAction.DICOM_STUDY_SCANNER_ASSIGNED,
+                "DICOM_STUDY", study.getId());
         return toStudyResponse(study);
     }
 
