@@ -1,5 +1,8 @@
 package com.neuroguard.scanner.controller;
 
+import com.neuroguard.scanner.dto.IntervalSuggestion;
+import com.neuroguard.scanner.dto.TrendPoint;
+import com.neuroguard.scanner.service.ScannerInsightService;
 import com.neuroguard.common.PageResponse;
 import com.neuroguard.scanner.dto.AccessoryRequest;
 import com.neuroguard.scanner.dto.AccessoryResponse;
@@ -37,6 +40,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -51,12 +55,15 @@ public class ScannerController {
     private final ScannerService scannerService;
     private final ScannerQueryService queryService;
     private final CalibrationService calibrationService;
+    private final ScannerInsightService insightService;
 
     public ScannerController(ScannerService scannerService, ScannerQueryService queryService,
-                             CalibrationService calibrationService) {
+                             CalibrationService calibrationService,
+                             ScannerInsightService insightService) {
         this.scannerService = scannerService;
         this.queryService = queryService;
         this.calibrationService = calibrationService;
+        this.insightService = insightService;
     }
 
     // ---- read ----
@@ -99,6 +106,19 @@ public class ScannerController {
                                                     @RequestParam(defaultValue = "0") int page,
                                                     @RequestParam(defaultValue = "20") int size) {
         return calibrationService.history(id, page, size);
+    }
+
+    /** Every value of one QA test on this scanner, oldest first. */
+    @GetMapping("/{id}/trend")
+    @PreAuthorize(Authz.SCANNER_READ)
+    public List<TrendPoint> trend(@PathVariable UUID id, @RequestParam UUID qaTestId) {
+        return insightService.trend(id, qaTestId);
+    }
+
+    @GetMapping("/{id}/interval-suggestion")
+    @PreAuthorize(Authz.SCANNER_READ)
+    public IntervalSuggestion intervalSuggestion(@PathVariable UUID id) {
+        return insightService.intervalSuggestion(id);
     }
 
     // ---- write (biomedical engineer) ----

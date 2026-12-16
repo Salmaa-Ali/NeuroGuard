@@ -17,6 +17,8 @@ const test = (over: Partial<QaTest>): QaTest => ({
   reference: null,
   placeholder: false,
   active: true,
+  minFieldStrength: null,
+  maxFieldStrength: null,
   ...over,
 })
 

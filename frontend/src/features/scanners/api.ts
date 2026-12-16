@@ -5,6 +5,10 @@ import type {
   AccessoryInput,
   CalibrationDetail,
   CalibrationPage,
+  IntervalSuggestion,
+  QualityIssue,
+  QualityIssueStatus,
+  TrendPoint,
   QaOverview,
   QaStatus,
   QaSummary,
@@ -96,6 +100,84 @@ export function useQaTests(activeOnly = false) {
     queryFn: async () =>
       (await api.get<QaTest[]>('/api/qa-tests', { params: { activeOnly } })).data,
     retry: false,
+  })
+}
+
+export function useTrend(scannerId: string, qaTestId: string) {
+  return useQuery({
+    queryKey: [...KEY, 'trend', scannerId, qaTestId],
+    queryFn: async () =>
+      (await api.get<TrendPoint[]>(`/api/scanners/${scannerId}/trend`, { params: { qaTestId } }))
+        .data,
+    enabled: qaTestId !== '',
+    retry: false,
+  })
+}
+
+export function useIntervalSuggestion(scannerId: string) {
+  return useQuery({
+    queryKey: [...KEY, 'suggestion', scannerId],
+    queryFn: async () =>
+      (await api.get<IntervalSuggestion>(`/api/scanners/${scannerId}/interval-suggestion`)).data,
+    retry: false,
+  })
+}
+
+export function useQualityIssues(scannerId: string) {
+  return useQuery({
+    queryKey: [...KEY, 'issues', scannerId],
+    queryFn: async () =>
+      (await api.get<QualityIssue[]>('/api/quality-issues', { params: { scannerId } })).data,
+    retry: false,
+  })
+}
+
+/** Every unresolved issue, across all scanners. */
+export function useOpenIssues() {
+  return useQuery({
+    queryKey: [...KEY, 'issues', 'unresolved'],
+    queryFn: async () => (await api.get<QualityIssue[]>('/api/quality-issues')).data,
+    retry: false,
+  })
+}
+
+export function useOpenQualityIssue() {
+  const invalidate = useInvalidate()
+  return useMutation({
+    mutationFn: async (input: { scannerId: string; studyId?: string; description: string }) =>
+      (await api.post<QualityIssue>('/api/quality-issues', input)).data,
+    onSuccess: invalidate,
+  })
+}
+
+export function useUpdateQualityIssue() {
+  const invalidate = useInvalidate()
+  return useMutation({
+    mutationFn: async ({
+      id,
+      ...input
+    }: {
+      id: string
+      status: QualityIssueStatus
+      resolutionNote?: string
+      confirmedFault?: boolean
+    }) => (await api.patch<QualityIssue>(`/api/quality-issues/${id}`, input)).data,
+    onSuccess: invalidate,
+  })
+}
+
+/** Manual link between a DICOM study and a scanner (MRI technologist or radiologist). */
+export function useAssignScanner(studyId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (scannerId: string | null) => {
+      await api.put(`/api/dicom/studies/${studyId}/scanner`, { scannerId })
+    },
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['dicom-study-uid'] }),
+        queryClient.invalidateQueries({ queryKey: ['dicom-studies'] }),
+      ]),
   })
 }
 

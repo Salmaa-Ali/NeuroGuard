@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { QaStatus } from '@/api/types'
-import { QaStatusBadge, RiskScore } from './QaStatusBadge'
+import { EmNumber, QaStatusBadge } from './QaStatusBadge'
 import { QA_STATUS_META, formatLimits, isWithin } from './qa'
 
 describe('QA status badge mapping', () => {
@@ -26,9 +26,10 @@ describe('QA status badge mapping', () => {
       expect(meta.label.toLowerCase()).not.toContain('unsafe')
   })
 
-  it('labels the risk score as indicative', () => {
-    render(<RiskScore value={42.25} withLabel />)
-    expect(screen.getByText(/Risk score \(indicative\)/)).toHaveTextContent('42.3')
+  it('shows the EM number with its failure history label', () => {
+    render(<EmNumber value={14} history="Minimal" />)
+    expect(screen.getByText('14')).toBeInTheDocument()
+    expect(screen.getByText(/Minimal history/)).toBeInTheDocument()
   })
 })
 

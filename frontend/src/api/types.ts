@@ -54,7 +54,7 @@ export type CalibrationResult = NonNullable<S['CalibrationSummary']['result']>
 
 export type ScannerListItem = NullableFields<
   S['ScannerListItem'],
-  'stationName' | 'lastQaAt' | 'lastQaResult' | 'nextDueDate' | 'riskScore'
+  'stationName' | 'lastQaAt' | 'lastQaResult' | 'nextDueDate'
 >
 export type ScannerPage = Omit<Required<S['PageResponseScannerListItem']>, 'content'> & {
   content: ScannerListItem[]
@@ -81,18 +81,20 @@ export type CalibrationDetail = Omit<
 > & { measurements: MeasurementRow[] }
 export type QaTest = NullableFields<
   S['QaTestResponse'],
-  'unit' | 'lowerLimit' | 'upperLimit' | 'reference'
+  'unit' | 'lowerLimit' | 'upperLimit' | 'reference' | 'minFieldStrength' | 'maxFieldStrength'
 >
 export type QaSummary = NullableFields<
   S['QaSummary'],
-  | 'lastQaAt'
-  | 'lastQaResult'
-  | 'nextDueDate'
-  | 'riskScore'
-  | 'sourceSessionId'
-  | 'sourceSessionRecordedAt'
+  'lastQaAt' | 'lastQaResult' | 'nextDueDate' | 'sourceSessionId' | 'sourceSessionRecordedAt'
 >
 export type QaOverview = Required<S['QaOverview']>
+export type QualityIssueStatus = NonNullable<S['QualityIssueResponse']['status']>
+export type QualityIssue = NullableFields<
+  S['QualityIssueResponse'],
+  'studyId' | 'resolutionNote' | 'resolvedByName' | 'resolvedAt'
+>
+export type TrendPoint = NullableFields<S['TrendPoint'], 'lowerLimit' | 'upperLimit'>
+export type IntervalSuggestion = NullableFields<S['IntervalSuggestion'], 'suggestedDays'>
 
 export type ScannerInput = S['ScannerRequest']
 export type AccessoryInput = S['AccessoryRequest']

@@ -14,10 +14,13 @@ public record QaTestResponse(
         BigDecimal upperLimit,
         String reference,
         boolean placeholder,
-        boolean active) {
+        boolean active,
+        Double minFieldStrength,
+        Double maxFieldStrength) {
 
     public static QaTestResponse from(QaTest t) {
         return new QaTestResponse(t.getId(), t.getCode(), t.getName(), t.getUnit(), t.getLowerLimit(),
-                t.getUpperLimit(), t.getReference(), t.isPlaceholder(), t.isActive());
+                t.getUpperLimit(), t.getReference(), t.isPlaceholder(), t.isActive(),
+                t.getMinFieldStrength(), t.getMaxFieldStrength());
     }
 }

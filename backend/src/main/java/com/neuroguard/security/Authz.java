@@ -91,6 +91,10 @@ public final class Authz {
     /** Scanners, accessories, QA tests and calibration sessions, write: Biomedical engineer only. */
     public static final String SCANNER_WRITE =
             "hasRole('CLINICAL_STAFF') and @access.hasAnyScope('BIOMEDICAL_ENGINEER')";
+    /** Quality issues: Neurologist or Radiologist opens; the biomedical engineer (SCANNER_WRITE) resolves. */
+    public static final String QUALITY_ISSUE_OPEN =
+            "hasRole('CLINICAL_STAFF') and @access.hasAnyScope('NEUROLOGIST','RADIOLOGIST')";
+
     public static final String CDSS_RUN =
     "hasRole('CLINICAL_STAFF') and @access.hasAnyScope('RADIOLOGIST','NEUROLOGIST')";
 

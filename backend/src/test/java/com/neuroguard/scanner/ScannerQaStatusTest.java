@@ -98,7 +98,7 @@ class ScannerQaStatusTest extends ScannerTestSupport {
                 .andExpect(jsonPath("$.flaggedForReview").value(true))
                 .andExpect(jsonPath("$.sourceSessionId").value(session.get("id").asText()))
                 .andExpect(jsonPath("$.nextDueDate").value("2026-05-30"))
-                .andExpect(jsonPath("$.riskScore").value(session.get("riskScore").asDouble()))
+                .andExpect(jsonPath("$.emNumber").value(13))
                 .andExpect(jsonPath("$.evaluatedOn").value("2026-06-09"));
     }
 
@@ -117,7 +117,7 @@ class ScannerQaStatusTest extends ScannerTestSupport {
                 .andExpect(jsonPath("$.content[0].name").value("TEST MRI-1"))
                 .andExpect(jsonPath("$.content[0].qaStatus").value("OK"))
                 .andExpect(jsonPath("$.content[0].lastQaResult").value("PASS"))
-                .andExpect(jsonPath("$.content[0].riskScore").isNumber());
+                .andExpect(jsonPath("$.content[0].emNumber").value(13));
         get("/api/scanners?qaStatus=FAILED", bearer(admin))
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].name").value("TEST MRI-2"));

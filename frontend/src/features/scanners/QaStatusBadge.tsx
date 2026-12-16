@@ -32,20 +32,15 @@ export function ResultBadge({ result }: { result: CalibrationResult | null }) {
   return <Pill tone={RESULT_TONE[result]}>{result === 'PASS' ? 'Pass' : 'Fail'}</Pill>
 }
 
-/** Always labelled indicative: it helps prioritise review and is not a safety verdict. */
-export function RiskScore({
-  value,
-  withLabel = false,
-}: {
-  value: number | null
-  withLabel?: boolean
-}) {
-  const text = value === null ? '—' : value.toFixed(1)
-  return withLabel ? (
-    <span>
-      Risk score (indicative): <span className="font-medium tabular-nums">{text}</span>
+/**
+ * WHO (2011) equipment management number, modified Fennigkoh–Smith: it ranks maintenance priority
+ * (12 or more means the device belongs in the maintenance programme). It is not a safety verdict.
+ */
+export function EmNumber({ value, history }: { value: number; history: string }) {
+  return (
+    <span className="whitespace-nowrap">
+      <span className="font-medium tabular-nums">{value}</span>
+      <span className="ml-1 text-xs text-muted-foreground">· {history} history</span>
     </span>
-  ) : (
-    <span className="tabular-nums">{text}</span>
   )
 }

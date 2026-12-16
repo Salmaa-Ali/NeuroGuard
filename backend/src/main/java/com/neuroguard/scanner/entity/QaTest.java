@@ -55,4 +55,17 @@ public class QaTest extends BaseEntity {
 
     @Column(nullable = false)
     private boolean active = true;
+
+    /** Inclusive lower bound of the field strengths (tesla) this test applies to; null = no bound. */
+    @Column(name = "min_field_strength")
+    private Double minFieldStrength;
+
+    /** Exclusive upper bound; null = no bound. */
+    @Column(name = "max_field_strength")
+    private Double maxFieldStrength;
+
+    public boolean appliesTo(double tesla) {
+        return (minFieldStrength == null || tesla >= minFieldStrength)
+                && (maxFieldStrength == null || tesla < maxFieldStrength);
+    }
 }

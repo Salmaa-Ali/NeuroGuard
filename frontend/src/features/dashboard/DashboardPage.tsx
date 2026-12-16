@@ -4,6 +4,7 @@ import { getAreas } from '@/auth/access'
 import { useAuth } from '@/auth/context'
 import { describeRole } from '@/auth/labels'
 import { FallbackIcon, NAV_ICON, groupAreas } from '@/components/app/nav-meta'
+import { QaOverviewCard } from '@/features/scanners'
 
 function greeting() {
   const h = new Date().getHours()
@@ -46,6 +47,8 @@ export function DashboardPage() {
           </p>
         </div>
       </section>
+
+      <QaOverviewCard />
 
       {groups.length === 0 ? (
         <p className="text-sm text-muted-foreground">There is nothing for your role here yet.</p>
