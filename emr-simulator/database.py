@@ -81,6 +81,25 @@ def upsert_patient(patient_number: str, full_name: str, dob: str, phone: str, pa
         )
 
 
+def ensure_patient(patient_number: str, full_name: str, dob: str, phone: str) -> None:
+    """Create or backfill emr_patients from the PID segment of non-ADT messages (SIU/ORM/ORU)."""
+    if not patient_number:
+        return
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO emr_patients (patient_number, full_name, date_of_birth, phone, patient_class, updated_at)
+            VALUES (?, ?, ?, ?, 'O', CURRENT_TIMESTAMP)
+            ON CONFLICT(patient_number) DO UPDATE SET
+                full_name = CASE WHEN excluded.full_name != '' THEN excluded.full_name ELSE emr_patients.full_name END,
+                date_of_birth = CASE WHEN excluded.date_of_birth != '' THEN excluded.date_of_birth ELSE emr_patients.date_of_birth END,
+                phone = CASE WHEN excluded.phone != '' THEN excluded.phone ELSE emr_patients.phone END,
+                updated_at = CURRENT_TIMESTAMP
+            """,
+            (patient_number, full_name or patient_number, dob, phone),
+        )
+
+
 def upsert_appointment(
     appointment_id: str,
     patient_number: str,
@@ -166,13 +185,29 @@ def log_message(control_id: str, message_type: str, ack_code: str, raw_message: 
         )
 
 
+def _extract_demographics_from_log(conn: sqlite3.Connection, patient_number: str) -> tuple[str, str, str]:
+    rows = conn.execute(
+        "SELECT raw_message FROM emr_message_log WHERE ack_code = 'AA' AND raw_message LIKE ? ORDER BY id DESC LIMIT 10",
+        (f"%{patient_number}%",),
+    ).fetchall()
+    for row in rows:
+        for seg in row["raw_message"].replace("\r\n", "\r").replace("\n", "\r").split("\r"):
+            fields = seg.split("|")
+            if fields and fields[0] == "PID" and len(fields) > 3 and fields[3].split("^")[0].strip() == patient_number:
+                xpn = fields[5] if len(fields) > 5 else ""
+                name_parts = [p.strip() for p in xpn.split("^") if p.strip()]
+                full_name = f"{name_parts[1]} {name_parts[0]}" if len(name_parts) >= 2 else (name_parts[0] if name_parts else patient_number)
+                dob = fields[7].strip() if len(fields) > 7 else ""
+                phone = fields[13].split("^")[0].strip() if len(fields) > 13 else ""
+                return full_name, dob, phone
+    return patient_number, "", ""
+
+
 def get_patient_record(patient_number: str) -> dict[str, Any] | None:
     with get_conn() as conn:
         patient = conn.execute(
             "SELECT * FROM emr_patients WHERE patient_number = ?", (patient_number,)
         ).fetchone()
-        if not patient:
-            return None
 
         appointments = conn.execute(
             "SELECT * FROM emr_appointments WHERE patient_number = ? ORDER BY scheduled_time DESC",
@@ -187,13 +222,31 @@ def get_patient_record(patient_number: str) -> dict[str, Any] | None:
             (patient_number,),
         ).fetchall()
 
+        if not patient and not appointments and not orders and not reports:
+            return None
+
+        if patient:
+            full_name = patient["full_name"]
+            dob = patient["date_of_birth"]
+            phone = patient["phone"]
+            patient_class = patient["patient_class"]
+            updated_at = patient["updated_at"]
+        else:
+            full_name, dob, phone = _extract_demographics_from_log(conn, patient_number)
+            patient_class = "O"
+            updated_at = (
+                reports[0]["updated_at"]
+                if reports
+                else (orders[0]["updated_at"] if orders else appointments[0]["updated_at"])
+            )
+
         return {
-            "patientNumber": patient["patient_number"],
-            "fullName": patient["full_name"],
-            "dateOfBirth": patient["date_of_birth"],
-            "phone": patient["phone"],
-            "patientClass": patient["patient_class"],
-            "updatedAt": patient["updated_at"],
+            "patientNumber": patient_number,
+            "fullName": full_name,
+            "dateOfBirth": dob,
+            "phone": phone,
+            "patientClass": patient_class,
+            "updatedAt": updated_at,
             "appointments": [dict(r) for r in appointments],
             "orders": [dict(r) for r in orders],
             "reports": [dict(r) for r in reports],

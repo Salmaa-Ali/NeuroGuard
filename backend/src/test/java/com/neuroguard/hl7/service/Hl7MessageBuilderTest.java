@@ -94,4 +94,24 @@ class Hl7MessageBuilderTest {
         assertThat(er7).contains("OBX|1|TX|FINDINGS||No acute intracranial hemorrhage.");
         assertThat(er7).contains("OBX|2|CE|ICD10||G43.9");
     }
+
+    @Test
+    void buildOruR01_handlesMultilineFindingsImpressionSpecialCharsAndRadiologistName() {
+        String er7 = builder.buildOruR01(
+                patient,
+                "ACC-2026-000025",
+                "Sara Ali",
+                "Normal brain parenchyma | no mass.\nNo acute infarct ^ hemorrhage.\nImpression: Unremarkable MRI & follow-up PRN.",
+                "R51",
+                "NG-TEST-005"
+        );
+
+        assertThat(er7).doesNotContain("\n");
+        assertThat(er7).contains("&Ali&Sara");
+        assertThat(er7).doesNotContain("&Sara Ali");
+        assertThat(er7).contains("OBX|1|TX|FINDINGS||Normal brain parenchyma \\F\\ no mass.");
+        assertThat(er7).contains("OBX|2|TX|FINDINGS||No acute infarct \\S\\ hemorrhage.");
+        assertThat(er7).contains("OBX|3|TX|FINDINGS||Impression: Unremarkable MRI \\T\\ follow-up PRN.");
+        assertThat(er7).contains("OBX|4|CE|ICD10||R51");
+    }
 }

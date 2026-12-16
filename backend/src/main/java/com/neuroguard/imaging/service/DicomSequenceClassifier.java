@@ -1,12 +1,18 @@
 package com.neuroguard.imaging.service;
 
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * Identifies MRI sequence types (T1, T2, FLAIR, T1+C, DWI, etc.) from DICOM tags.
  * Output labels align with {@code MriProtocolService} sequence normalization.
  */
 public final class DicomSequenceClassifier {
+
+    private static final Pattern T1_TOKEN_PATTERN =
+            Pattern.compile("(?:^|[^A-Z0-9]|(?:3D|AX|SAG|COR))T1(?![0-9])");
+    private static final Pattern T2_TOKEN_PATTERN =
+            Pattern.compile("(?:^|[^A-Z0-9]|(?:3D|AX|SAG|COR))T2(?![0-9])");
 
     private DicomSequenceClassifier() {
     }
@@ -20,48 +26,22 @@ public final class DicomSequenceClassifier {
             Double repetitionTime,
             Double echoTime
     ) {
-        String combined = (safe(seriesDescription) + " " + safe(sequenceName) + " "
-                + safe(scanningSequence) + " " + safe(scanOptions))
-                .toUpperCase(Locale.ROOT)
-                .replace("_", " ")
-                .replace("-", " ");
+        String descText = normalizeText(seriesDescription);
+        String techText = normalizeText(safe(sequenceName) + " " + safe(scanningSequence));
+        String contrastText = (descText + " " + techText + " " + normalizeText(scanOptions)).trim();
 
         boolean hasContrast = (contrastAgent != null && !contrastAgent.isBlank()
                 && !contrastAgent.equalsIgnoreCase("NONE"))
-                || combined.contains("POST")
-                || combined.contains("CONTRAST")
-                || combined.contains("+C")
-                || combined.contains("GAD")
-                || combined.matches(".*\\bT1C\\b.*")
-                || combined.matches(".*\\bT1CE\\b.*")
-                || combined.matches(".*\\bCE\\b.*");
+                || hasContrastMarker(contrastText);
 
-        if (combined.contains("FLAIR") || combined.contains("DARK FLUID")) {
-            return "FLAIR";
+        String fromDesc = classifyFromText(descText, hasContrast);
+        if (fromDesc != null) {
+            return fromDesc;
         }
-        if (combined.contains("SWI") || combined.contains("T2*") || combined.contains("T2STAR")
-                || combined.contains("SUSCEPT")) {
-            return "T2*/SWI";
-        }
-        if (combined.contains("DWI") || combined.contains("DIFFUSION") || combined.contains("ADC")
-                || combined.contains("DTI") || combined.contains("TRACE")) {
-            return "DWI";
-        }
-        if (combined.contains("MRA") || combined.contains("ANGIO") || combined.contains("TOF")) {
-            return "MRA";
-        }
-        if (combined.contains("T1")) {
-            if (hasContrast) {
-                return "T1+C";
-            }
-            if (combined.contains("3D") || combined.contains("MPRAGE") || combined.contains("SPGR")
-                    || combined.contains("BRAVO") || combined.contains("FSPGR")) {
-                return "T1(3D)";
-            }
-            return "T1";
-        }
-        if (combined.contains("T2")) {
-            return "T2";
+
+        String fromTech = classifyFromText(techText, hasContrast);
+        if (fromTech != null) {
+            return fromTech;
         }
 
         // Heuristic fallback using TR/TE (in ms) when description tags are uninformative
@@ -78,6 +58,61 @@ public final class DicomSequenceClassifier {
         }
 
         return "OTHER";
+    }
+
+    private static String classifyFromText(String text, boolean hasContrast) {
+        if (text.isEmpty()) {
+            return null;
+        }
+        if (text.contains("FLAIR") || text.contains("DARK FLUID")) {
+            return "FLAIR";
+        }
+        if (text.contains("SWI") || text.contains("T2*") || text.contains("T2STAR")
+                || text.contains("SUSCEPT")) {
+            return "T2*/SWI";
+        }
+        if (text.contains("DWI") || text.contains("DIFFUSION") || text.contains("ADC")
+                || text.contains("DTI") || text.contains("TRACE")) {
+            return "DWI";
+        }
+        if (text.contains("MRA") || text.contains("ANGIO") || text.contains("TOF")) {
+            return "MRA";
+        }
+        if (T1_TOKEN_PATTERN.matcher(text).find()) {
+            if (hasContrast) {
+                return "T1+C";
+            }
+            if (text.contains("3D") || text.contains("MPRAGE") || text.contains("SPGR")
+                    || text.contains("BRAVO") || text.contains("FSPGR")) {
+                return "T1(3D)";
+            }
+            return "T1";
+        }
+        if (T2_TOKEN_PATTERN.matcher(text).find()) {
+            return "T2";
+        }
+        return null;
+    }
+
+    private static boolean hasContrastMarker(String text) {
+        return text.contains("POST")
+                || text.contains("CONTRAST")
+                || text.contains("+C")
+                || text.contains("C+")
+                || text.contains("GAD")
+                || text.matches(".*\\bGD\\b.*")
+                || text.matches(".*\\bT1C\\b.*")
+                || text.matches(".*\\bT1CE\\b.*")
+                || text.matches(".*\\bT1WCE\\b.*")
+                || text.matches(".*\\bCE\\b.*");
+    }
+
+    private static String normalizeText(String value) {
+        return safe(value)
+                .toUpperCase(Locale.ROOT)
+                .replace("_", " ")
+                .replace("-", " ")
+                .trim();
     }
 
     private static String safe(String value) {

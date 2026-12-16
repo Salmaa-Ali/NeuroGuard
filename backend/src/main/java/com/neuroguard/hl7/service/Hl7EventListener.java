@@ -2,6 +2,7 @@ package com.neuroguard.hl7.service;
 
 import com.neuroguard.hl7.event.AppointmentBookedEvent;
 import com.neuroguard.hl7.event.MriOrderCreatedEvent;
+import com.neuroguard.hl7.event.PatientProfileUpdatedEvent;
 import com.neuroguard.hl7.event.PatientRegisteredEvent;
 import com.neuroguard.hl7.event.ReportSignedEvent;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,12 @@ public class Hl7EventListener {
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onPatientRegistered(PatientRegisteredEvent event) {
+        dispatchService.sendAdtA04(event.patientId());
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onPatientProfileUpdated(PatientProfileUpdatedEvent event) {
         dispatchService.sendAdtA04(event.patientId());
     }
 

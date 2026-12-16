@@ -1,7 +1,6 @@
 
 package com.neuroguard.cdss.controller;
 
-import com.neuroguard.cdss.client.CdssMlClient;
 import com.neuroguard.cdss.service.TumourTriageService;
 import com.neuroguard.common.BadRequestException;
 import com.neuroguard.security.Authz;
@@ -19,11 +18,9 @@ import java.util.Map;
 @RequestMapping("/api/cdss/demo")
 public class CdssDemoController {
 
-    private final CdssMlClient mlClient;
     private final TumourTriageService tumourTriageService;
 
-    public CdssDemoController(CdssMlClient mlClient, TumourTriageService tumourTriageService) {
-        this.mlClient = mlClient;
+    public CdssDemoController(TumourTriageService tumourTriageService) {
         this.tumourTriageService = tumourTriageService;
     }
 
@@ -45,7 +42,7 @@ public class CdssDemoController {
             throw new BadRequestException("Only JPEG and PNG files are accepted.", "file");
         }
 
-        return mlClient.classifyImage(
+        return tumourTriageService.classifyUploadedImage(
             file.getBytes(),
             file.getOriginalFilename(),
             contentType

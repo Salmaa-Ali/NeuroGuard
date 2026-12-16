@@ -29,7 +29,11 @@ class DicomMetadataAndClassifierTest {
     void classifiesBrainMriSequences() {
         assertEquals("T1", DicomSequenceClassifier.classify("Axial T1 SE", null, null, null, null, 500.0, 12.0));
         assertEquals("T1+C", DicomSequenceClassifier.classify("Ax T1 Post Contrast", null, null, null, "Gadovist", 500.0, 12.0));
+        assertEquals("T1+C", DicomSequenceClassifier.classify("C+ T1W", null, null, null, null, 500.0, 12.0));
+        assertEquals("T1+C", DicomSequenceClassifier.classify("C+T1W", null, null, null, "NONE", 500.0, 12.0));
         assertEquals("T2", DicomSequenceClassifier.classify("Sagittal T2 TSE", null, null, null, null, 4000.0, 95.0));
+        assertEquals("T2", DicomSequenceClassifier.classify("t2_tse_tra_p2", "*tse2d1_15", "SE", "PFP\\SAT1", null, 4000.0, 95.0));
+        assertEquals("T2", DicomSequenceClassifier.classify("T2_TSE_SAT1", null, null, null, null, 4000.0, 95.0));
         assertEquals("FLAIR", DicomSequenceClassifier.classify("Axial T2 FLAIR", null, null, null, null, 9000.0, 110.0));
         assertEquals("DWI", DicomSequenceClassifier.classify("Ax DWI b1000", null, null, null, null, 4500.0, 85.0));
     }

@@ -274,7 +274,12 @@ export function DicomUploadPage() {
                     </span>
                   </div>
                   {st.mismatchReason && status !== 'RECONCILED' && (
-                    <p className="mt-2 text-xs text-amber-800">{st.mismatchReason}</p>
+                    <div className="mt-2 space-y-1 text-xs text-amber-800">
+                      <p>{st.mismatchReason}</p>
+                      <p className="font-semibold">
+                        Action required: scroll down to &ldquo;Patient verification &amp; reconciliation queue&rdquo; and click &ldquo;Approve &amp; link study&rdquo; before opening it in the viewer.
+                      </p>
+                    </div>
                   )}
                 </div>
                 )

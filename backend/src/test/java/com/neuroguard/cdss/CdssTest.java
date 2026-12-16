@@ -179,6 +179,30 @@ class CdssTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void cdssAMatchesTiaAsWholeWordOnly() throws Exception {
+        MriOrder initialHeadache = createOrder(MriOrderStatus.ACQUIRED, "Initial evaluation of headache");
+        postJson("/api/mri-orders/" + initialHeadache.getId() + "/cdss/run", bearer(neurologist),
+                Map.of("seriesUid", "1.2.3.6", "availableSequences", List.of("T1", "T2", "FLAIR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.output.indicationCategory").value("HEADACHE_ROUTINE"))
+                .andExpect(jsonPath("$.protocolVerified").value(true));
+
+        MriOrder potentialMs = createOrder(MriOrderStatus.ACQUIRED, "Potential demyelination");
+        postJson("/api/mri-orders/" + potentialMs.getId() + "/cdss/run", bearer(neurologist),
+                Map.of("seriesUid", "1.2.3.7", "availableSequences", List.of("T2", "FLAIR", "C+ T1W")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.output.indicationCategory").value("MULTIPLE_SCLEROSIS"))
+                .andExpect(jsonPath("$.protocolVerified").value(true));
+
+        MriOrder actualTia = createOrder(MriOrderStatus.ACQUIRED, "Suspected TIA");
+        postJson("/api/mri-orders/" + actualTia.getId() + "/cdss/run", bearer(neurologist),
+                Map.of("seriesUid", "1.2.3.8", "availableSequences", List.of("DWI", "FLAIR", "T2*/SWI")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.output.indicationCategory").value("ACUTE_STROKE_TIA"))
+                .andExpect(jsonPath("$.protocolVerified").value(true));
+    }
+
+    @Test
     void cdssPermissionsRestrictNonClinicians() throws Exception {
         MriOrder order = createOrder(MriOrderStatus.ACQUIRED, "Headache");
         for (Staff s : List.of(admin, mriTech, biomedEngineer, billingClerk)) {

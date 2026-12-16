@@ -126,6 +126,10 @@ public class TumourTriageService {
         return response;
     }
 
+    public Map<String, Object> classifyUploadedImage(byte[] imageBytes, String filename, String contentType) {
+        return mlClient.classifyImage(imageBytes, filename, contentType);
+    }
+
     public Map<String, Object> classifyUploadedDicom(List<MultipartFile> files) {
         if (files == null || files.isEmpty()) {
             throw new BadRequestException("At least one DICOM or ZIP file is required.", "files");
