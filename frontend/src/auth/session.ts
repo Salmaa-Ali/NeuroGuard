@@ -18,7 +18,7 @@ export interface Session {
   scope: PermissionScope | null
 }
 
-export type LogoutReason = 'expired'
+export type LogoutReason = 'expired' | 'logout'
 
 const STORAGE_KEY = 'neuroguard.session'
 

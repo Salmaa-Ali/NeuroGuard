@@ -16,18 +16,18 @@ export function Input({ label, error, hint, id, className = '', ...rest }: Input
 
   return (
     <div className="space-y-1">
-      <label htmlFor={inputId} className="block text-sm font-medium text-slate-700">
+      <label htmlFor={inputId} className="block text-sm font-medium text-foreground">
         {label}
       </label>
       <input
         id={inputId}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy || undefined}
-        className={`block w-full rounded-md border bg-white px-3 py-2 text-sm shadow-sm placeholder:text-slate-400 disabled:bg-slate-100 ${error ? 'border-red-500' : 'border-slate-300'} ${className}`}
+        className={`block w-full rounded-md border bg-card px-3 py-2 text-sm text-foreground shadow-sm placeholder:text-muted-foreground disabled:bg-muted ${error ? 'border-red-500' : 'border-input'} ${className}`}
         {...rest}
       />
       {hint && !error && (
-        <p id={hintId} className="text-xs text-slate-500">
+        <p id={hintId} className="text-xs text-muted-foreground">
           {hint}
         </p>
       )}
